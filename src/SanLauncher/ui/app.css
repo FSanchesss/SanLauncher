@@ -308,6 +308,14 @@ body.pad .glyph { display: inline-grid; place-items: center; width: 20px; height
 .ihead small { display: block; font-size: 12px; color: var(--dim); margin-top: 3px; }
 .inote { font-size: 13px; color: var(--soft); line-height: 1.45; }
 .iacts { display: flex; gap: 8px; margin-top: auto; }
+.iupd { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--soft); }
+.iupd i, .iupd svg { width: 16px; height: 16px; flex: none; }
+.iupd.ok { color: #7fd8a4; }
+.iupd.new { color: var(--accent); }
+.iupd.warn { color: #ffb36b; }
+.iupd.dim { color: var(--dim); font-weight: 500; }
+.iacts { flex-wrap: wrap; }
+.inst-check { height: 36px; padding: 0 14px; margin-right: 8px; }
 .iacts .pill { height: 38px; padding: 0 16px; }
 .addlink { border: 1px solid rgba(138,241,253,.25); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: rgba(138,241,253,.04); margin-bottom: 14px; }
 .addlink .pathrow input { min-width: 0; }
@@ -524,7 +532,12 @@ input:focus, textarea:focus { border-color: rgba(138,241,253,.5) !important; }
 .modal { position: fixed; inset: var(--tb) 0 0 0; z-index: 80; background: rgba(5,7,9,.72); display: grid; place-items: center; }
 .modal-box { width: 540px; max-width: 92vw; padding: 26px; border-radius: 20px; background: var(--card2); border: 1px solid rgba(255,255,255,.08); display: flex; flex-direction: column; gap: 16px; }
 .bigtitle { font-size: 18px; font-weight: 700; }
-.modal-box .body { margin: 0; font-size: 13px; color: var(--soft); line-height: 1.55; white-space: pre-line; max-height: 46vh; overflow-y: auto; }
+.modal-box .body { margin: 0; font-size: 13px; color: var(--soft); line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; max-height: 46vh; overflow-y: auto; }
+.mlist { max-height: 34vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--soft); padding: 12px 14px; border-radius: 12px; background: rgba(0,0,0,.25); }
+.mlist > div { line-height: 1.4; overflow-wrap: anywhere; }
+.mlist b { color: #fff; font-weight: 600; display: block; margin-top: 4px; }
+.mlist em { display: block; font-style: normal; color: var(--dim); font-size: 11.5px; }
+.mlist .mono { font-family: Consolas, monospace; font-size: 12px; color: #ffb36b; }
 .mcheck { display: flex; align-items: center; gap: 10px; font-size: 13px; cursor: pointer; }
 .mcheck input { width: 18px; height: 18px; accent-color: var(--accent); }
 

@@ -40,7 +40,7 @@ const META = {
   play: ['NavHome', 'SubHome'], profiles: ['NavInstalls', 'SubInstalls'], saves: ['NavSaves', 'SubSaves'], xbox: ['NavXbox', 'SubXbox'],
   mp: ['NavMp', 'SubMp'], mods: ['NavMods', 'SubMods'], news: ['NavNews', 'SubNews'], support: ['Support', 'SubSupport'], settings: ['NavSettings', 'SubSettings'],
 };
-const tf = (k, ...a) => a.reduce((s, v, i) => s.replace(`{${i}}`, v), t(k));
+const tf = (k, ...a) => a.reduce((s, v, i) => s.replaceAll(`{${i}}`, v), t(k));
 const abbr = (n) => {
   const w = String(n || '?').replace(/[^A-Za-z0-9 ]+/g, ' ').trim().split(/\s+/);
   return (w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase();
@@ -79,11 +79,14 @@ function toast(text, err = false) {
 
 let modalDone = null;
 // `opt`: an optional tick box; a yes with it ticked resolves 'opt'.
-function confirmBox(title, text, check = '', opt = '') {
+function confirmBox(title, text, check = '', opt = '', list = null) {
   return new Promise((resolve) => {
     const m = $('#modal');
     $('#modalTitle').textContent = title;
     $('#modalText').textContent = text;
+    const ml = $('#modalList');
+    ml.hidden = !list?.length;
+    ml.innerHTML = list?.length ? list.map((x) => `<div>${x}</div>`).join('') : '';
     // An explicit "I did it" box: Continue stays off until it is ticked.
     $('#modalCheck').hidden = !check && !opt;
     $('#modalCheckText').textContent = check || opt;
@@ -990,34 +993,87 @@ $('#selfChip').addEventListener('click', async (e) => {
 });
 handlers['self.progress'] = (p) => { $('#selfChipText').textContent = tf('SelfDownloading', p); };
 
-async function checkUpdates(manual = false) {
+// Updates for every installation, not only the selected one: git fetch in each checkout (no GitHub API limits),
+// then each card says where it stands. upd.info mirrors the selected one for the bell, the chip and Novidades.
+const ups = { items: {}, checking: false, pending: null, busy: {}, told: new Set() };
+const kindName = (id) => (app.runtime?.kinds || []).find((k) => k.id === id)?.name || id;
+async function checkUpdates(manual = false, fetch = true) {
+  // A check asked for while one runs waits for it (the start-up fetch must not be lost behind the quick local read).
+  if (ups.checking) { ups.pending = { manual: manual || !!ups.pending?.manual, fetch: fetch || !!ups.pending?.fetch }; return; }
+  ups.checking = true;
+  if (page === 'profiles') renderInstalled();
   try {
-    upd.info = await call('update.check');
-    renderUpdate();
-    if (upd.info.available && !upd.notified) { upd.notified = true; toast(t(upd.info && upd.info.behind === 1 ? 'UpdateTitleOne' : 'UpdateTitle').replace('{0}', upd.info.behind).replace('{1}', app.runtime?.current?.name || upd.info.repo)); }
-    else if (manual) toast(upd.info.unsupported ? t('NoCheckout')
-      : upd.info.available ? t(upd.info && upd.info.behind === 1 ? 'UpdateTitleOne' : 'UpdateTitle').replace('{0}', upd.info.behind).replace('{1}', app.runtime?.current?.name || upd.info.repo)
-      : t('UpToDate'));
+    ups.items = await call('updates.check', { fetch }) || {};
+    const cur = ups.items[curRuntime()];
+    upd.info = cur && cur.state ? { ...cur, behind: cur.behind || 0 } : null;
+    const behind = Object.entries(ups.items).filter(([, u]) => u.available);
+    for (const [id, u] of behind) {
+      const key = id + ':' + u.remote;
+      if (!ups.told.has(key) && !manual) { ups.told.add(key); toast(tf('UpdSome', kindName(id))); }
+    }
+    if (manual) toast(behind.length ? tf('UpdSome', behind.map(([id]) => kindName(id)).join(', ')) : t('UpdAllOk'));
   } catch (e) { if (manual) toast(e.message, true); }
+  finally {
+    ups.checking = false; renderUpdate(); if (page === 'profiles') renderInstalled();
+    if (ups.pending) { const p = ups.pending; ups.pending = null; checkUpdates(p.manual, p.fetch); }
+  }
 }
 
-async function runUpdate(btn) {
-  if (upd.busy || !upd.info?.available) return;
-  const ok = await confirmBox(t('UpdateNow'), t('UpdateConfirm').replace('{0}', upd.info.behind).replace('{1}', upd.info.repo));
-  if (!ok) return;
-  upd.busy = true;
-  await run(btn, async () => {
-    toast(t('Updating'));
-    const r = await call('update.run');
-    app.runtime = r.runtime;
-    renderState(await call('state'));
-    news.victory = null;
-    toast(r.ok ? t('Updated') : t('UpdateFailed'), !r.ok);
-    await checkUpdates();
-  });
-  upd.busy = false;
+// The line under each installed card: where it stands against its repository.
+function updLine(id) {
+  const u = ups.items[id];
+  if (!u) return ups.checking ? `<div class="iupd dim"><i data-icon="s-refresh"></i>${esc(t('UpdChecking'))}</div>` : '';
+  if (u.state === 'ok') return `<div class="iupd ok"><i data-icon="s-check-circle"></i>${esc(tf('UpdOk', u.local))}</div>`;
+  if (u.state === 'behind') {
+    const text = u.local !== u.remote ? tf('UpdNew', u.local, u.remote) : tf(u.behind === 1 ? 'UpdNewSameOne' : 'UpdNewSame', u.remote, u.behind);
+    return `<div class="iupd new"><i data-icon="s-download"></i>${esc(text)}</div>`;
+  }
+  if (u.state === 'diverged') return `<div class="iupd warn"><i data-icon="s-danger-triangle"></i>${esc(t('UpdDivergedTag'))}</div>`;
+  if (u.state === 'nogit') return `<div class="iupd dim">${esc(t('UpdNoGit'))}</div>`;
+  if (u.state === 'error') return `<div class="iupd dim" title="${esc(u.error || '')}">${esc(t('UpdErr'))}</div>`;
+  return '';
 }
+function updButton(id) {
+  const u = ups.items[id];
+  if (u?.available) return `<button class="pill pill-cyan" data-upd="${esc(id)}"><i data-icon="s-download"></i>${esc(t('UpdBtn'))}</button>`;
+  if (u?.state === 'diverged') return `<button class="pill pill-ghost" data-open-rt="${esc(id)}"><i data-icon="s-folder"></i>${esc(t('UpdOpen'))}</button>`;
+  return '';
+}
+
+// Show what is about to be built (the commits) and what happens to the folder before asking.
+async function runUpdate(btn, id = curRuntime()) {
+  if (ups.busy[id]) return;
+  let u = ups.items[id];
+  try { u = await call('update.check', { id, fetch: false }); ups.items[id] = u; } catch { }
+  if (!u?.available) { renderInstalled(); return toast(u?.state === 'diverged' ? tf('UpdDiverged', u.branch) : t('UpdAllOk')); }
+  const name = kindName(id);
+  const list = [];
+  if (u.changedCount > 0) {
+    list.push(`<b>${esc(tf('UpdDirty', u.changedCount))}</b>`);
+    u.changed.forEach((f) => list.push(`<span class="mono">${esc(f)}</span>`));
+    if (u.changedCount > u.changed.length) list.push(esc(tf('UpdMore', u.changedCount - u.changed.length)));
+  }
+  if (u.branch !== u.target) list.push(`<b>${esc(tf('UpdSwitch', u.branch || 'HEAD', u.target))}</b>`);
+  list.push(`<b>${esc(t('UpdCommitsHead'))}</b>`);
+  u.commits.forEach((c) => list.push(`<span>${esc(c.title)}</span><em>${esc(c.who)} · ${esc(c.when)}</em>`));
+  if (u.behind > u.commits.length) list.push(esc(tf('UpdMore', u.behind - u.commits.length)));
+  const ok = await confirmBox(tf('UpdTitle', name), tf('UpdIntro', u.local, u.remote, u.behind, u.repo), '', '', list);
+  if (!ok) return;
+  ups.busy[id] = true;
+  await run(btn, async () => {
+    toast(tf('UpdRunning', name));
+    try {
+      const r = await call('update.run', { id });
+      app.runtime = r.runtime;
+      ups.items[id] = r.info;
+      if (id === curRuntime()) { renderState(await call('state')); news.victory = null; upd.info = r.info; }
+      toast(r.ok ? tf('UpdDone', name) : tf('UpdFail', name), !r.ok);
+    } finally { ups.busy[id] = false; renderUpdate(); renderInstalled(); }
+  });
+}
+handlers['upd.progress'] = ({ text }) => toast(text);
 $('#checkBtn').addEventListener('click', (e) => run(e.currentTarget, () => checkUpdates(true)));
+$('#instCheck').addEventListener('click', (e) => run(e.currentTarget, () => checkUpdates(true)));
 
 // ---------------- news: PortWatch's, with the official art as pictures ----------------
 const news = { portwatch: null, victory: null, filter: 'all', home: { page: 0, pages: 0, tl: null } };
@@ -1101,7 +1157,7 @@ $('#newsFilter').addEventListener('click', (e) => {
 });
 function renderRuntimeCard() {
   const c = app.runtime?.current || {}, u = upd.info;
-  const what = u && !u.unsupported ? (u.available ? tf('NBehind', u.behind) : t('NUpToDate')) : (c.built ? `${t('Built')} ${c.built}` : '');
+  const what = u && (u.state === 'ok' || u.state === 'behind') ? (u.available ? tf('NBehind', u.behind) : t('NUpToDate')) : (c.built ? `${t('Built')} ${c.built}` : '');
   $('#runtimeCard').innerHTML = `<div class="uitem"><span class="sq">${esc(abbr(c.name))}</span>
     <span class="grow"><b>${esc(c.found ? c.name : t('NoVictory'))}</b><small>${esc(what)}</small>
     ${u?.available ? `<button class="pill pill-cyan" id="rtUpdate">${esc(t('UpdateNow'))}</button>` : ''}</span></div>`;
@@ -1342,11 +1398,12 @@ function renderInstalled() {
       <div class="iacts"><button class="pill pill-cyan" data-build="${esc(k.id)}"><i data-icon="hammer"></i>${esc(t('AddBuild'))}</button>
         <button class="pill pill-ghost" data-url="${esc(k.url)}">${site(k.url)}GitHub</button>
         <button class="iconbtn irm" data-rm="${esc(k.id)}" data-tip="IRemove" aria-label="${esc(t('IRemove'))}"><i data-icon="s-trash-bin-minimalistic"></i></button></div></div>`;
-    const tag = on ? (upd.info?.available ? `<span class="tag teal">${esc(t('IUpdate'))}</span>` : `<span class="tag cyan">${esc(t('IInUse'))}</span>`) : '';
+    const tag = on ? `<span class="tag cyan">${esc(t('IInUse'))}</span>` : (ups.items[k.id]?.available ? `<span class="tag teal">${esc(t('IUpdate'))}</span>` : '');
     return `<div class="icard ${on ? 'on' : ''}">
       <div class="ihead"><span class="sq txt">${esc(abbr(k.name))}</span><span class="grow"><b>${esc(k.name)}</b><small>${esc(k.gpu)}</small></span>${tag}</div>
+      ${updLine(k.id)}
       <div class="iacts">${on ? `<button class="pill pill-white" data-edit>${esc(t('IConfigure'))}</button>` : `<button class="pill pill-white" data-use="${esc(k.id)}">${esc(t('IUse'))}</button>`}
-        <button class="pill pill-ghost" data-url="${esc(k.url)}">${site(k.url)}GitHub</button>
+        <button class="pill pill-ghost" data-url="${esc(k.url)}">${site(k.url)}GitHub</button>${updButton(k.id)}
         <button class="iconbtn irm" data-rm="${esc(k.id)}" data-tip="IRemove" aria-label="${esc(t('IRemove'))}"><i data-icon="s-trash-bin-minimalistic"></i></button></div></div>`;
   }).join('');
   const host = $('#installed');
@@ -1355,6 +1412,8 @@ function renderInstalled() {
   $$('[data-use]', host).forEach((b) => b.addEventListener('click', (e) => run(e.currentTarget, () => useRuntime(b.dataset.use))));
   $$('[data-rm]', host).forEach((b) => b.addEventListener('click', (e) => removeRuntime(e.currentTarget, b.dataset.rm)));
   $$('[data-build]', host).forEach((b) => b.addEventListener('click', (e) => installRuntime(e.currentTarget, b.dataset.build)));
+  $$('[data-upd]', host).forEach((b) => b.addEventListener('click', (e) => runUpdate(e.currentTarget, b.dataset.upd)));
+  $$('[data-open-rt]', host).forEach((b) => b.addEventListener('click', () => call('open', { target: 'runtime', id: b.dataset.openRt })));
   paintIcons(host);
 }
 // Removing a build forgets it here; its files go too only when SanLauncher built it in its own folder and the
@@ -1372,7 +1431,7 @@ async function removeRuntime(btn, id) {
     if (ok === 'opt') toast(t('IRemoving'));
     load(await call('runtime.remove', { id, files: ok === 'opt' }));
     editing = null;
-    upd.info = null; renderUpdate(); checkUpdates();
+    renderUpdate(); checkUpdates(false, false);
     renderInstalled(); renderBuilds();
     toast(tf('IRemoved', name));
   });
@@ -1386,7 +1445,7 @@ async function useRuntime(id) {
   });
   load(init);
   editing = null;
-  upd.info = null; renderUpdate(); checkUpdates();
+  renderUpdate(); checkUpdates(false, false);
   renderInstalled(); renderBuilds();
   toast(tf('IUsed', (app.runtime?.kinds || []).find((k) => k.id === id)?.name || id));
 }
@@ -1653,10 +1712,11 @@ async function boot() {
     .from('.hero', { y: 26, opacity: 0, duration: .7, clearProps: 'transform,opacity' }, '-=.3')
     .from('.homegrid > *', { y: 26, opacity: 0, duration: .6, stagger: .08, clearProps: 'transform,opacity' }, '-=.45');
   requestAnimationFrame(pollPad);
-  setTimeout(checkUpdates, 2500);
+  checkUpdates(false, false);
+  setTimeout(() => checkUpdates(), 3000);
   setTimeout(checkSelf, 4000);
   setInterval(checkSelf, 6 * 60 * 60 * 1000);
-  setInterval(checkUpdates, 30 * 60 * 1000);
+  setInterval(() => checkUpdates(), 6 * 60 * 60 * 1000);
 
   const params = new URLSearchParams(location.search);
   if (init.setup || params.get('setup')) openSetup();

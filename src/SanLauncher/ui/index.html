@@ -119,6 +119,7 @@
           <div class="toolbar">
             <span class="label"><span data-t="IInstalled"></span><em id="installedCount"></em></span>
             <span class="grow"></span>
+            <button class="pill pill-ghost inst-check" id="instCheck"><i data-icon="s-refresh"></i><span data-t="UpdCheck"></span></button>
             <button class="search search-btn" id="moreOpen"><i data-icon="s-magnifier"></i><span data-t="IMore"></span></button>
           </div>
           <div class="icards" id="installed"></div>
@@ -447,6 +448,7 @@
     <div class="modal-box">
       <div class="bigtitle" id="modalTitle"></div>
       <p class="body" id="modalText"></p>
+      <div class="mlist" id="modalList" hidden></div>
       <label class="mcheck" id="modalCheck" hidden><input type="checkbox" id="modalCheckBox"><span id="modalCheckText"></span></label>
       <div class="actions end">
         <button class="pill pill-ghost" id="modalNo"><span data-t="Cancel"></span><b class="glyph">B</b></button>

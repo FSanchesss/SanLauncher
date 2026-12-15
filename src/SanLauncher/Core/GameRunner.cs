@@ -8,6 +8,19 @@ public static class GameRunner
 {
     public static bool IsRunning() => Runtime.ProcessNames.Any(n => Process.GetProcessesByName(n).Length > 0);
 
+    /// <summary>Is this very executable running (an update rebuilds it, so only that one is in the way)?</summary>
+    public static bool IsRunning(string exe)
+    {
+        var full = Path.GetFullPath(exe);
+        foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe)))
+        {
+            try { if (string.Equals(p.MainModule?.FileName, full, StringComparison.OrdinalIgnoreCase)) return true; }
+            catch { return true; } // cannot read it: assume it is, to be safe
+            finally { p.Dispose(); }
+        }
+        return false;
+    }
+
     /// <summary>The runtime the selected executable is (larp.exe is larp whatever the setting says).</summary>
     static RuntimeKind KindOf(Settings s) => Runtime.ForExe(s.VictoryExe, s.Runtime);
 

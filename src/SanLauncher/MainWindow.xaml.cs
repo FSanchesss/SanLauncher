@@ -369,20 +369,42 @@ public partial class MainWindow : Window
                 _ = Dispatcher.BeginInvoke(() => Application.Current.Shutdown());
                 return new { ok = true };
             }
+            case "updates.check":
+            {
+                // Every installation, side by side; with fetch, git first asks each remote what is new.
+                var fetch = (bool?)a["fetch"] == true;
+                var ids = _s.RuntimeExes.Keys.Append(_s.Runtime).Where(id => id.Length > 0).Distinct().ToList();
+                var items = new Dictionary<string, object>();
+                foreach (var id in ids)
+                {
+                    var exe = RuntimeExe(id);
+                    if (Paths.VictoryOk(exe)) items[id] = await Updates.InspectAsync(exe, fetch, _life.Token);
+                }
+                return items;
+            }
             case "update.check":
             {
-                var c = Updates.Find(_s.VictoryExe);
-                if (c == null) return new { available = false, unsupported = true };
-                return await Updates.CheckAsync(c, _life.Token);
+                var exe = RuntimeExe((string?)a["id"] ?? _s.Runtime);
+                return Paths.VictoryOk(exe) ? await Updates.InspectAsync(exe, (bool?)a["fetch"] != false, _life.Token) : new { state = "nocheckout" };
             }
             case "update.run":
             {
-                var c = Updates.Find(_s.VictoryExe) ?? throw new InvalidOperationException(L.T("NoCheckout"));
-                if (GameRunner.IsRunning()) throw new InvalidOperationException(L.T("AlreadyRunning"));
+                var id = (string?)a["id"] ?? _s.Runtime;
+                var exe = RuntimeExe(id);
+                if (!Paths.VictoryOk(exe)) throw new InvalidOperationException(L.T("NoCheckout"));
+                if (GameRunner.IsRunning(exe)) throw new InvalidOperationException(L.T("AlreadyRunning"));
                 if (VictoryBuilder.MissingTools() is { Count: > 0 } missing) throw new InvalidOperationException(L.F("NeedTools", string.Join(", ", missing)));
-                var p = Updates.Start(c, _s.VictoryExe);
-                await p.WaitForExitAsync();
-                return new { ok = p.ExitCode == 0, runtime = RuntimeInfo() };
+                var kind = Runtime.Kind(id) is var k && k != Runtime.None ? k : Runtime.ForExe(exe, "");
+                var p = await Updates.StartAsync(exe, kind, _life.Token);
+                var ok = true;
+                if (p != null) { await p.WaitForExitAsync(_life.Token); ok = p.ExitCode == 0 && File.Exists(exe); }
+                // larp/VODKA/SanVr need the Agility SDK beside the exe; a fresh build or a branch switch must not lose it.
+                if (ok && kind.IsLarp)
+                {
+                    var others = _s.RuntimeExes.Values.Concat(Runtime.Kinds.Select(x => x.BuiltExe)).Where(x => !string.Equals(x, exe, StringComparison.OrdinalIgnoreCase));
+                    await Agility.EnsureAsync(exe, others, (text) => Dispatcher.Invoke(() => Push("upd.progress", new { text })), _life.Token);
+                }
+                return new { ok, runtime = RuntimeInfo(), info = await Updates.InspectAsync(exe, false, _life.Token) };
             }
 
             case "settings.save": return SaveSettings(a);
@@ -512,6 +534,13 @@ public partial class MainWindow : Window
                     case "portwatch": OpenUrl("https://portwatch-vi.xyz/"); break;
                     case "art": OpenUrl(ArtService.Page); break;
                     case "url": OpenUrl((string?)a["url"] ?? ""); break;
+                    case "runtime":
+                    {
+                        var exe = RuntimeExe((string?)a["id"] ?? "");
+                        var dir = Updates.Root(exe) ?? Path.GetDirectoryName(exe);
+                        if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir)) OpenPath(dir);
+                        break;
+                    }
                     case "support:pix": if (SupportPix.Length > 0) OpenUrl(SupportPix); break;
                     case "support:kofi": if (SupportKofi.Length > 0) OpenUrl(SupportKofi); break;
                 }
