@@ -78,17 +78,18 @@ function toast(text, err = false) {
 }
 
 let modalDone = null;
-function confirmBox(title, text, check = '') {
+// `opt`: an optional tick box; a yes with it ticked resolves 'opt'.
+function confirmBox(title, text, check = '', opt = '') {
   return new Promise((resolve) => {
     const m = $('#modal');
     $('#modalTitle').textContent = title;
     $('#modalText').textContent = text;
     // An explicit "I did it" box: Continue stays off until it is ticked.
-    $('#modalCheck').hidden = !check;
-    $('#modalCheckText').textContent = check;
+    $('#modalCheck').hidden = !check && !opt;
+    $('#modalCheckText').textContent = check || opt;
     $('#modalCheckBox').checked = false;
     $('#modalYes').disabled = !!check;
-    $('#modalCheckBox').onchange = () => { $('#modalYes').disabled = !$('#modalCheckBox').checked; };
+    $('#modalCheckBox').onchange = () => { if (check) $('#modalYes').disabled = !$('#modalCheckBox').checked; };
     m.hidden = false;
     gsap.fromTo(m, { opacity: 0 }, { opacity: 1, duration: .2 });
     gsap.fromTo('.modal-box', { y: 30, scale: .96, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: .4, ease: 'power3.out' });
@@ -97,7 +98,7 @@ function confirmBox(title, text, check = '') {
       gsap.to(m, { opacity: 0, duration: .18, onComplete: () => { m.hidden = true; } });
       resolve(v);
     };
-    $('#modalYes').onclick = () => modalDone && modalDone(true);
+    $('#modalYes').onclick = () => modalDone && modalDone(opt && $('#modalCheckBox').checked ? 'opt' : true);
     $('#modalNo').onclick = () => modalDone && modalDone(false);
   });
 }
@@ -1311,12 +1312,35 @@ function renderInstalled() {
     return `<div class="icard ${on ? 'on' : ''}">
       <div class="ihead"><span class="sq txt">${esc(abbr(k.name))}</span><span class="grow"><b>${esc(k.name)}</b><small>${esc(k.gpu)}</small></span>${tag}</div>
       <div class="iacts">${on ? `<button class="pill pill-white" data-edit>${esc(t('IConfigure'))}</button>` : `<button class="pill pill-white" data-use="${esc(k.id)}">${esc(t('IUse'))}</button>`}
-        <button class="pill pill-ghost" data-url="${esc(k.url)}">${site(k.url)}GitHub</button></div></div>`;
+        <button class="pill pill-ghost" data-url="${esc(k.url)}">${site(k.url)}GitHub</button>
+        <button class="iconbtn irm" data-rm="${esc(k.id)}" data-tip="IRemove" aria-label="${esc(t('IRemove'))}"><i data-icon="s-trash-bin-minimalistic"></i></button></div></div>`;
   }).join('');
   const host = $('#installed');
   wireCards(host);
   $('[data-edit]', host)?.addEventListener('click', openEditor);
   $$('[data-use]', host).forEach((b) => b.addEventListener('click', (e) => run(e.currentTarget, () => useRuntime(b.dataset.use))));
+  $$('[data-rm]', host).forEach((b) => b.addEventListener('click', (e) => removeRuntime(e.currentTarget, b.dataset.rm)));
+  paintIcons(host);
+}
+// Removing a build forgets it here; its files go too only when SanLauncher built it in its own folder and the
+// person ticks the box. Saves are never touched.
+async function removeRuntime(btn, id) {
+  const k = (app.runtime?.kinds || []).find((x) => x.id === id);
+  const name = k?.name || id;
+  let info = { managed: false, dir: '', mb: 0 };
+  try { info = await call('runtime.info', { id }); } catch { }
+  const text = tf(info.managed ? 'IRemoveTextOwn' : 'IRemoveText', name, shortPath(info.dir));
+  const size = info.mb >= 1024 ? (info.mb / 1024).toFixed(1) + ' GB' : info.mb + ' MB';
+  const ok = await confirmBox(tf('IRemoveTitle', name), text, '', info.managed ? tf('IRemoveFiles', size) : '');
+  if (!ok) return;
+  await run(btn, async () => {
+    if (ok === 'opt') toast(t('IRemoving'));
+    load(await call('runtime.remove', { id, files: ok === 'opt' }));
+    editing = null;
+    upd.info = null; renderUpdate(); checkUpdates();
+    renderInstalled(); renderBuilds();
+    toast(tf('IRemoved', name));
+  });
 }
 // Switching builds is a settings change: each build keeps its own executable, data and cache folders.
 async function useRuntime(id) {

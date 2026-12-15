@@ -383,6 +383,38 @@ public partial class MainWindow : Window
             }
 
             case "settings.save": return SaveSettings(a);
+            case "runtime.info":
+            {
+                var id = (string?)a["id"] ?? "";
+                var exe = RuntimeExe(id);
+                var dir = OwnedSource(id, exe);
+                long bytes = dir == null ? 0 : await Task.Run(() => FolderSize(dir));
+                // A cargo build's exe sits in <repo>\target\release: name the repository folder.
+                var shown = Path.GetDirectoryName(exe) ?? "";
+                if (shown.EndsWith(@"\target\release", StringComparison.OrdinalIgnoreCase)) shown = Path.GetDirectoryName(Path.GetDirectoryName(shown)) ?? shown;
+                return new { managed = dir != null, dir = dir ?? shown, mb = bytes / (1024 * 1024) };
+            }
+            case "runtime.remove":
+            {
+                if (GameRunner.IsRunning()) throw new InvalidOperationException(L.T("RmGameOpen"));
+                var id = (string?)a["id"] ?? "";
+                var exe = RuntimeExe(id);
+                var dir = (bool?)a["files"] == true ? OwnedSource(id, exe) : null;
+                _s.Remember();
+                _s.RuntimeExes.Remove(id); _s.RuntimeData.Remove(id); _s.RuntimeCache.Remove(id);
+                if (_s.Runtime == id)
+                {
+                    // Another installed build takes its place, or none.
+                    var next = _s.RuntimeExes.FirstOrDefault(p => Paths.VictoryOk(p.Value)).Key;
+                    _s.Runtime = "";
+                    _s.VictoryExe = ""; _s.DataDir = ""; _s.LarpCacheDir = "";
+                    if (next != null) _s.UseRuntime(next);
+                }
+                _s.Save();
+                if (dir != null) await Task.Run(() => RemoveBuildFolder(dir));
+                Log.Write($"runtime.remove: {id}{(dir != null ? " + files" : "")}");
+                return Init();
+            }
             case "browse": return Browse((string?)a["kind"] ?? "folder");
             case "setup.lang":
                 _s.Language = (string?)a["lang"] ?? "auto";
@@ -583,6 +615,36 @@ public partial class MainWindow : Window
                 SendMessage(new WindowInteropHelper(this).Handle, 0xA1 /* WM_NCLBUTTONDOWN */, 2 /* HTCAPTION */, IntPtr.Zero);
                 break;
         }
+    }
+
+    string RuntimeExe(string id) => _s.Runtime == id && _s.VictoryExe.Length > 0 ? _s.VictoryExe : _s.RuntimeExes.GetValueOrDefault(id, "");
+
+    /// <summary>The source folder SanLauncher cloned and built for this runtime, if the exe lives in it. Folders the
+    /// person made themselves are never deleted.</summary>
+    static string? OwnedSource(string id, string exe)
+    {
+        var kind = Runtime.Kind(id);
+        if (kind == Runtime.None || exe.Length == 0) return null;
+        var src = Path.GetFullPath(kind.SourceDir).TrimEnd('\\') + "\\";
+        var home = Path.GetFullPath(Settings.Home).TrimEnd('\\') + "\\";
+        if (!src.StartsWith(home, StringComparison.OrdinalIgnoreCase) || src.Length <= home.Length) return null;
+        if (!Path.GetFullPath(exe).StartsWith(src, StringComparison.OrdinalIgnoreCase) || !Directory.Exists(src)) return null;
+        return src.TrimEnd('\\');
+    }
+
+    static long FolderSize(string dir)
+    {
+        long n = 0;
+        try { foreach (var f in new DirectoryInfo(dir).EnumerateFiles("*", SearchOption.AllDirectories)) n += f.Length; } catch { }
+        return n;
+    }
+
+    static void RemoveBuildFolder(string dir)
+    {
+        // git keeps its objects read-only.
+        foreach (var f in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+            try { File.SetAttributes(f, FileAttributes.Normal); } catch { }
+        Directory.Delete(dir, true);
     }
 
     static void OpenUrl(string url)

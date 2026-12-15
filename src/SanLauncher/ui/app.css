@@ -309,6 +309,8 @@ body.pad .glyph { display: inline-grid; place-items: center; width: 20px; height
 .inote { font-size: 13px; color: var(--soft); line-height: 1.45; }
 .iacts { display: flex; gap: 8px; margin-top: auto; }
 .iacts .pill { height: 38px; padding: 0 16px; }
+.iacts .irm { width: 38px; height: 38px; margin-left: auto; color: var(--dim); }
+.iacts .irm:hover { color: #ff8a8a; }
 .lrows { display: flex; flex-direction: column; gap: 8px; }
 .lrows.fill { flex: 1; min-height: 0; }
 .lrow { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--edge); }
