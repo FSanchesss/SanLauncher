@@ -2,7 +2,9 @@
 
 <p align="center"><b>SanLauncher</b>: an unofficial Windows launcher for playing <b>your own</b> Xbox Series dump of Grand Theft Auto VI on PC through the community's open-source runtimes (VODKA, larp, VIctory), with your saves, mods and Xbox cloud save in one place.</p>
 
-<p align="center"><a href="#português">Português</a> · <a href="#english">English</a></p>
+<p align="center"><sub>Launcher não oficial para jogar no PC <b>o seu próprio</b> dump do GTA VI do Xbox Series, pelas versões de código aberto da comunidade, com saves, mods e o save da nuvem do Xbox num lugar só.</sub></p>
+
+<p align="center"><a href="#english">English</a> · <a href="#português">Português</a></p>
 
 <p align="center"><img src="docs/setup.jpg" width="760" alt="First-start setup"></p>
 
@@ -10,34 +12,6 @@
 > copy. SanLauncher is not affiliated with or endorsed by Rockstar Games, Take-Two, Microsoft or NVIDIA.
 > Any artwork shown in the app (Rockstar's public artwork page, the Microsoft Store covers of the game's
 > editions, or your own copy of the game) is fetched on your PC at run time, can be turned off, and none of it ships here.
-
----
-
-## Português
-
-### O que ele faz
-- **Primeira configuração**: na primeira vez, três passos e pronto: onde está o jogo (`game_scarlett_master.exe`), com qual versão jogar (uma que você já tem, ou a recomendada para a sua placa de vídeo) e ajustes rápidos (controle Xbox, PlayStation ou teclado; mais leve ou mais bonito; arte oficial). No fim, **Jogar agora**.
-- **Início**: joga com a instalação escolhida, mostra o último save e as notícias do [PortWatch](https://portwatch-vi.xyz).
-- **Instalações**: a edição do jogo como no console (jogo base, Ultimate Edition e o pacote Vintage Vice City, cada um com a sua capa, para ativar o que você tem na sua conta Xbox), as versões instaladas e **Buscar mais** na lista do PortWatch. Cada instalação tem os seus ajustes: Series S ou X, resolução, DLSS, FPS, geração de quadros e as opções do menu F1/F10 da versão.
-- **Saves**: os saves deste PC com o nome que o jogo deu, backup e restauração em `.zip`. Quando você joga pelo launcher, cada save de história ganha uma foto pequena da janela do jogo.
-- **Saves do Xbox**: baixa, **só para leitura**, o save da nuvem do Xbox para este PC, com backup antes. Nada muda no console.
-- **Mods**: o catálogo do PortWatch com a imagem de cada mod. **Instalar** baixa a versão publicada pelo autor no GitHub e coloca na pasta de mods da versão que você usa; cada mod liga, desliga e sai com um clique, e "Jogar com mods" desligado abre o jogo limpo.
-- **Multiplayer**: a lista de servidores do VI:MP.
-- **Controle**: navega tudo com controle de Xbox ou PlayStation.
-- **Apoiar**: página de doação (Pix e cripto), opcional.
-
-### Como usar
-1. Baixe o `SanLauncher.exe` em Releases (ou compile, veja abaixo) e abra.
-2. Siga a primeira configuração. Para instalar uma versão pelo launcher, ele monta ela do código-fonte: você precisa de [Git](https://git-scm.com), [Rust](https://rustup.rs) e do Visual Studio Build Tools com "Desenvolvimento para desktop com C++".
-3. Clique em **Jogar**.
-
-Para levar o SanLauncher num pendrive (modo portátil), crie um `sanlauncher.settings.json` vazio (`{}`) ao lado do `SanLauncher.exe`.
-
-### Segurança
-- As versões do jogo (VODKA, larp, VIctory) são compiladas do código-fonte no seu PC. O launcher não baixa executáveis prontos delas.
-- Os **mods** são diferentes: eles vêm prontos, do GitHub de cada autor, como o autor publicou. Só são baixados quando você clica em Instalar. Instale só o que você confia.
-- O "MFG Unlocker" (mod de terceiros que algumas versões carregam sozinhas) fica sempre desligado.
-- O save do Xbox usa só chamadas de leitura, e os tokens ficam **só na memória**.
 
 ---
 
@@ -66,6 +40,36 @@ To carry SanLauncher on a USB stick (portable mode), put an empty `sanlauncher.s
 - **Mods** are different: they come prebuilt, from each author's GitHub, as the author published them, and only when you press Install. Install only what you trust.
 - The "MFG Unlocker" (a third-party mod some builds load by themselves) is always kept off.
 - The Xbox save uses read-only calls, and tokens are kept **in memory only**.
+
+---
+
+## Português
+
+> **Nenhum arquivo, arte ou código do jogo vem junto.** Você precisa da sua própria cópia, obtida legalmente. O SanLauncher não é afiliado nem endossado pela Rockstar Games, Take-Two, Microsoft ou NVIDIA. As artes que aparecem no app são baixadas no seu PC na hora, podem ser desligadas, e nenhuma vem neste repositório.
+
+### O que ele faz
+- **Primeira configuração**: na primeira vez, três passos e pronto: onde está o jogo (`game_scarlett_master.exe`), com qual versão jogar (uma que você já tem, ou a recomendada para a sua placa de vídeo) e ajustes rápidos (controle Xbox, PlayStation ou teclado; mais leve ou mais bonito; arte oficial). No fim, **Jogar agora**.
+- **Início**: joga com a instalação escolhida, mostra o último save e as notícias do [PortWatch](https://portwatch-vi.xyz).
+- **Instalações**: a edição do jogo como no console (jogo base, Ultimate Edition e o pacote Vintage Vice City, cada um com a sua capa, para ativar o que você tem na sua conta Xbox), as versões instaladas e **Buscar mais** na lista do PortWatch. Cada instalação tem os seus ajustes: Series S ou X, resolução, DLSS, FPS, geração de quadros e as opções do menu F1/F10 da versão.
+- **Saves**: os saves deste PC com o nome que o jogo deu, backup e restauração em `.zip`. Quando você joga pelo launcher, cada save de história ganha uma foto pequena da janela do jogo.
+- **Saves do Xbox**: baixa, **só para leitura**, o save da nuvem do Xbox para este PC, com backup antes. Nada muda no console.
+- **Mods**: o catálogo do PortWatch com a imagem de cada mod. **Instalar** baixa a versão publicada pelo autor no GitHub e coloca na pasta de mods da versão que você usa; cada mod liga, desliga e sai com um clique, e "Jogar com mods" desligado abre o jogo limpo.
+- **Multiplayer**: a lista de servidores do VI:MP.
+- **Controle**: navega tudo com controle de Xbox ou PlayStation.
+- **Apoiar**: página de doação (Pix e cripto), opcional.
+
+### Como usar
+1. Baixe o `SanLauncher.exe` em Releases (ou compile, veja abaixo) e abra.
+2. Siga a primeira configuração. Para instalar uma versão pelo launcher, ele monta ela do código-fonte: você precisa de [Git](https://git-scm.com), [Rust](https://rustup.rs) e do Visual Studio Build Tools com "Desenvolvimento para desktop com C++".
+3. Clique em **Jogar**.
+
+Para levar o SanLauncher num pendrive (modo portátil), crie um `sanlauncher.settings.json` vazio (`{}`) ao lado do `SanLauncher.exe`.
+
+### Segurança
+- As versões do jogo (VODKA, larp, VIctory) são compiladas do código-fonte no seu PC. O launcher não baixa executáveis prontos delas.
+- Os **mods** são diferentes: eles vêm prontos, do GitHub de cada autor, como o autor publicou. Só são baixados quando você clica em Instalar. Instale só o que você confia.
+- O "MFG Unlocker" (mod de terceiros que algumas versões carregam sozinhas) fica sempre desligado.
+- O save do Xbox usa só chamadas de leitura, e os tokens ficam **só na memória**.
 
 <p align="center"><img src="docs/installations.jpg" width="760" alt="Installations"></p>
 <p align="center"><img src="docs/setup-build.jpg" width="760" alt="Picking a build"></p>
