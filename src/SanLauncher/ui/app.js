@@ -938,7 +938,7 @@ $('#updChip').addEventListener('click', (e) => runUpdate(e.currentTarget));
 const selfUpd = { info: null, busy: false, told: false };
 async function checkSelf() {
   try {
-    selfUpd.info = await call('selfUpd.check');
+    selfUpd.info = await call('self.check');
     const chip = $('#selfChip');
     if (selfUpd.info.available) {
       $('#selfChipText').textContent = tf('SelfChip', selfUpd.info.next);
@@ -953,12 +953,12 @@ $('#selfChip').addEventListener('click', async (e) => {
   selfUpd.busy = true;
   const btn = e.currentTarget;
   await run(btn, async () => {
-    try { await call('selfUpd.update'); $('#selfChipText').textContent = t('SelfRestart'); }
+    try { await call('self.update'); $('#selfChipText').textContent = t('SelfRestart'); }
     catch (err) { toast(err.message, true); $('#selfChipText').textContent = tf('SelfChip', selfUpd.info.next); }
   });
   selfUpd.busy = false;
 });
-handlers['selfUpd.progress'] = (p) => { $('#selfChipText').textContent = tf('SelfDownloading', p); };
+handlers['self.progress'] = (p) => { $('#selfChipText').textContent = tf('SelfDownloading', p); };
 
 async function checkUpdates(manual = false) {
   try {
