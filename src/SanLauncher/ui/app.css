@@ -309,6 +309,12 @@ body.pad .glyph { display: inline-grid; place-items: center; width: 20px; height
 .inote { font-size: 13px; color: var(--soft); line-height: 1.45; }
 .iacts { display: flex; gap: 8px; margin-top: auto; }
 .iacts .pill { height: 38px; padding: 0 16px; }
+.addlink { border: 1px solid rgba(138,241,253,.25); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: rgba(138,241,253,.04); margin-bottom: 14px; }
+.addlink .pathrow input { min-width: 0; }
+.beta-label { display: flex; align-items: center; gap: 8px; margin-top: 18px; }
+.beta-box { border: 1px solid rgba(138,241,253,.25); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 12px; background: rgba(138,241,253,.04); }
+.beta-box .ihead { display: flex; align-items: center; gap: 12px; }
+.beta-box .ihead small { display: block; color: var(--dim); font-size: 12px; }
 .iacts .irm { width: 38px; height: 38px; margin-left: auto; color: var(--dim); }
 .iacts .irm:hover { color: #ff8a8a; }
 .lrows { display: flex; flex-direction: column; gap: 8px; }

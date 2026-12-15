@@ -30,7 +30,7 @@ public static partial class LarpSync
         }
     }
 
-    static string KindId(Settings s) => Runtime.ForExe(s.VictoryExe, s.Runtime).Id;
+    static string KindId(Settings s) => Runtime.ForExe(s.VictoryExe, s.Runtime).OptionsId;
     static List<LarpItem> Items(Settings s) => ItemsOf(KindId(s));
 
     /// <summary>The installation's options for the selected runtime (larp and VODKA keep theirs apart).</summary>

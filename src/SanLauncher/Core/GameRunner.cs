@@ -6,7 +6,7 @@ namespace SanLauncher.Core;
 /// <summary>Starts the title through `victory play` with a profile's options.</summary>
 public static class GameRunner
 {
-    public static bool IsRunning() => new[] { "victory", "larp", "vodka" }.Any(n => Process.GetProcessesByName(n).Length > 0);
+    public static bool IsRunning() => Runtime.ProcessNames.Any(n => Process.GetProcessesByName(n).Length > 0);
 
     /// <summary>The runtime the selected executable is (larp.exe is larp whatever the setting says).</summary>
     static RuntimeKind KindOf(Settings s) => Runtime.ForExe(s.VictoryExe, s.Runtime);
@@ -183,6 +183,7 @@ public static class GameRunner
         if (IsRunning()) throw new InvalidOperationException(L.T("AlreadyRunning"));
         var kind = KindOf(s);
         if (p.Vr && !kind.IsVodka) throw new InvalidOperationException(L.T("VrNeedsVodka"));
+        if (p.Vr && !s.Beta) throw new InvalidOperationException(L.T("VrBetaOff"));
         // The mods folder of this runtime gets exactly the mods that are on (the runtime may have changed).
         try { ModStore.Sync(s); } catch (Exception ex) { Log.Write("mods: " + ex.Message); }
         var psi = new ProcessStartInfo(s.VictoryExe)
@@ -199,6 +200,13 @@ public static class GameRunner
             if (LarpSync.Get(s, p) == null) LarpSync.ReadBack(s, p);
             LarpSync.Write(s, p);
             LarpEnvironment(s, p, psi.Environment);
+            // A larp fork that renamed its switches (Project Kovak reads KOVAK_*): same switches, its prefix.
+            if (!kind.EnvPrefix.Equals("LARP_", StringComparison.OrdinalIgnoreCase))
+                foreach (var key in psi.Environment.Keys.Where(k => k.StartsWith("LARP_", StringComparison.OrdinalIgnoreCase)).ToList())
+                {
+                    psi.Environment[kind.EnvPrefix + key[5..]] = psi.Environment[key];
+                    psi.Environment.Remove(key);
+                }
             return Process.Start(psi) ?? throw new InvalidOperationException(Path.GetFileName(s.VictoryExe) + " did not start");
         }
         // The installation goes into F1's file, so the game starts with it and F1 shows it.

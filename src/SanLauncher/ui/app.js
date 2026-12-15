@@ -456,6 +456,7 @@ function edit(id) {
   $('#pFpsOut').textContent = fpsText(fps);
   $('#pFrameGen').classList.toggle('on', !!editing.frameGen);
   $('#pVr').classList.toggle('on', !!editing.vr);
+  $('#pVr').parentElement.hidden = !app.settings?.beta && !editing.vr;
   $('#fgOpts').hidden = !editing.frameGen;
   segSet('pFgX', String(editing.frameGenX || 2));
   segSet('pFgType', editing.fgType || 'auto');
@@ -569,11 +570,12 @@ function collectF1() {
 // ---------------- larp: its F10 menu's options, the settings.ini the game reads ----------------
 // larp and VODKA (a larp fork) share the F10 settings.ini; each lists its own options and the
 // installation keeps each one's values apart (profile.larp / profile.vodka).
-const LARP_KINDS = ['larp', 'vodka'];
+const LARP_KINDS = ['larp', 'vodka', 'sanvr'];
 const ITEMS = { larp: [], vodka: [] };
 const curRuntime = () => app.settings?.runtime || app.runtime?.selected;
-const larpMode = () => LARP_KINDS.includes(curRuntime());
-const optKey = () => (curRuntime() === 'vodka' ? 'vodka' : 'larp');
+const kindOf = (id) => (app.runtime?.kinds || []).find((k) => k.id === id);
+const larpMode = () => LARP_KINDS.includes(curRuntime()) || !!kindOf(curRuntime())?.larp;
+const optKey = () => (kindOf(curRuntime())?.opts === 'vodka' || ['vodka', 'sanvr'].includes(curRuntime()) ? 'vodka' : 'larp');
 const larpItems = () => ITEMS[optKey()] || [];
 // The installation page shows the selected runtime's options: VIctory's F1 or larp's F10.
 function showRuntimeParts() {
@@ -847,6 +849,30 @@ $('#xsPull').addEventListener('click', (e) => run(e.currentTarget, async () => {
   await xsCompare(null);
 }));
 
+// Beta: the VR mode. On, SanVr (VODKA with VR) can be installed and the VR installation shows.
+function renderBeta() {
+  const on = !!app.settings?.beta;
+  $('#sBeta').classList.toggle('on', on);
+  const box = $('#betaBox');
+  box.hidden = !on;
+  if (!on) return;
+  const have = !!(app.settings.exes || {}).sanvr, inUse = curRuntime() === 'sanvr';
+  box.innerHTML = `<div class="ihead"><span class="sq txt">SV</span><span class="grow"><b>SanVr</b><small>${esc(t('BetaSanVr'))}</small></span>${inUse ? `<span class="tag cyan">${esc(t('IInUse'))}</span>` : ''}</div>
+    <div class="iacts">${have ? (inUse ? '' : `<button class="pill pill-white" data-beta-use>${esc(t('IUse'))}</button>`) : `<button class="pill pill-white" data-beta-install>${esc(t('BetaInstall'))}</button>`}
+      <button class="pill pill-ghost" data-url="https://github.com/FSanchesss/SanVr">${site('https://github.com/FSanchesss/SanVr')}GitHub</button></div>
+    <p class="hint">${esc(t('BetaVrHint'))}</p>`;
+  wireCards(box);
+  $('[data-beta-use]', box)?.addEventListener('click', (e) => run(e.currentTarget, () => useRuntime('sanvr')));
+  $('[data-beta-install]', box)?.addEventListener('click', (e) => installRuntime(e.currentTarget, 'sanvr'));
+}
+$('#sBeta').addEventListener('click', async (e) => {
+  await run(e.currentTarget, async () => {
+    load(await call('beta.set', { on: !app.settings?.beta }));
+    renderBeta(); renderRuntimes();
+    toast(t(app.settings.beta ? 'BetaOn' : 'BetaOff'));
+  });
+});
+
 function renderRuntimes() {
   const rt = app.runtime || {};
   $('#sRuntime').innerHTML = (rt.kinds || []).map((k) => `
@@ -862,8 +888,9 @@ function runtimeHint() {
   // No default build: the build button and its hint name the runtime picked above, and hide with none.
   $('#buildBtn').hidden = $('#buildHint').hidden = !kind;
   if (kind) { $('#buildLabel').textContent = t('BuildVictory').replace('{0}', kind.name); $('#buildHint').textContent = t('BuildHint').replace('{0}', kind.repo); }
-  $$('#page-settings .larp-only').forEach((b) => { b.hidden = !LARP_KINDS.includes(sel); });
-  $$('#page-settings .vic-only').forEach((b) => { b.hidden = LARP_KINDS.includes(sel); });
+  const larpSel = LARP_KINDS.includes(sel) || !!kindOf(sel)?.larp;
+  $$('#page-settings .larp-only').forEach((b) => { b.hidden = !larpSel; });
+  $$('#page-settings .vic-only').forEach((b) => { b.hidden = larpSel; });
   $$('#page-settings [data-rt]').forEach((b) => { b.hidden = b.dataset.rt !== sel; });
   // Each runtime keeps its own executable and data folder.
   const s = app.settings || {};
@@ -879,6 +906,7 @@ function runtimeHint() {
 function fillSettings() {
   const s = app.settings;
   renderRuntimes();
+  renderBeta();
   segSet('sRuntime', s.runtime || app.runtime?.selected || '');
   runtimeHint.last = null;
   runtimeHint();
@@ -1171,7 +1199,7 @@ function wireHover(root = document) {
 const inst = { filter: 'all', q: '' };
 function installedKinds() {
   const s = app.settings || {}, rt = app.runtime || {};
-  return (rt.kinds || []).filter((k) => k.id === curRuntime() || (s.exes || {})[k.id]);
+  return (rt.kinds || []).filter((k) => k.id === curRuntime() || (s.exes || {})[k.id] || k.added);
 }
 const buildOf = (repo) => (news.portwatch?.builds || []).find((b) => b.repo.toLowerCase() === String(repo).toLowerCase());
 
@@ -1307,7 +1335,12 @@ function renderInstalled() {
     return;
   }
   $('#installed').innerHTML = list.map((k) => {
-    const on = k.id === sel, b = buildOf(k.repo);
+    const on = k.id === sel, b = buildOf(k.repo), todo = k.added && !(app.settings?.exes || {})[k.id] && !on;
+    if (todo) return `<div class="icard">
+      <div class="ihead"><span class="sq txt">${esc(abbr(k.name))}</span><span class="grow"><b>${esc(k.name)}</b><small>${esc(k.repo)}</small></span><span class="tag">${esc(t('AddTodo'))}</span></div>
+      <div class="iacts"><button class="pill pill-cyan" data-build="${esc(k.id)}"><i data-icon="hammer"></i>${esc(t('AddBuild'))}</button>
+        <button class="pill pill-ghost" data-url="${esc(k.url)}">${site(k.url)}GitHub</button>
+        <button class="iconbtn irm" data-rm="${esc(k.id)}" data-tip="IRemove" aria-label="${esc(t('IRemove'))}"><i data-icon="s-trash-bin-minimalistic"></i></button></div></div>`;
     const tag = on ? (upd.info?.available ? `<span class="tag teal">${esc(t('IUpdate'))}</span>` : `<span class="tag cyan">${esc(t('IInUse'))}</span>`) : '';
     return `<div class="icard ${on ? 'on' : ''}">
       <div class="ihead"><span class="sq txt">${esc(abbr(k.name))}</span><span class="grow"><b>${esc(k.name)}</b><small>${esc(k.gpu)}</small></span>${tag}</div>
@@ -1320,6 +1353,7 @@ function renderInstalled() {
   $('[data-edit]', host)?.addEventListener('click', openEditor);
   $$('[data-use]', host).forEach((b) => b.addEventListener('click', (e) => run(e.currentTarget, () => useRuntime(b.dataset.use))));
   $$('[data-rm]', host).forEach((b) => b.addEventListener('click', (e) => removeRuntime(e.currentTarget, b.dataset.rm)));
+  $$('[data-build]', host).forEach((b) => b.addEventListener('click', (e) => installRuntime(e.currentTarget, b.dataset.build)));
   paintIcons(host);
 }
 // Removing a build forgets it here; its files go too only when SanLauncher built it in its own folder and the
@@ -1366,11 +1400,33 @@ function renderBuilds() {
       <span class="sq txt">${esc(abbr(b.name))}</span>
       <span class="grow"><span class="lt"><span>${esc(b.name)}</span>${b.gpu ? `<span class="tag">${esc(b.gpu)}</span>` : ''}${b.playable >= 1 ? `<span class="tag teal">${esc(t('Playable'))}</span>` : ''}</span>
         <span class="ls">${esc(b.gone ? t('IGoneHint') : b.summary)}</span></span>
-      <span class="lnum"><b class="${b.fps > 0 ? 'on' : ''}">${b.fps > 0 ? esc(b.fps + ' FPS') : '—'}</b><small>PortWatch</small></span>
-      <button class="pill pill-cyan" data-url="${esc(b.url)}" ${b.gone ? 'disabled' : ''} data-tip="IGetHint">${b.gone ? '' : site(b.url)}${esc(b.gone ? t('IGone') : t('IGet'))}</button>
+      <span class="lnum"><b class="${b.score > 0 || b.fps > 0 ? 'on' : ''}">${b.score > 0 ? esc(String(b.score).replace('.', app.lang === 'en' ? '.' : ',') + '%') : b.fps > 0 ? esc(b.fps + ' FPS') : '—'}</b><small>${b.score > 0 && b.fps > 0 ? esc(b.fps + ' FPS') : 'PortWatch'}</small></span>
+      ${b.gone ? `<button class="pill pill-cyan" disabled>${esc(t('IGone'))}</button>` : `<button class="pill pill-cyan" data-add="${esc(b.repo)}" data-tip="AddFromList"><i data-icon="s-download-minimalistic"></i>${esc(t('IGet'))}</button>
+      <button class="iconbtn" data-url="${esc(b.url)}" aria-label="GitHub">${site(b.url)}</button>`}
     </div>`).join('') : `<div class="empty">—</div>`;
   wireCards($('#buildList'));
+  $$('[data-add]', $('#buildList')).forEach((b) => b.addEventListener('click', (e) => addRepo(e.currentTarget, b.dataset.add)));
 }
+// A build by its GitHub link (or from PortWatch's list): its source comes down here, then Build makes it.
+async function addRepo(btn, url) {
+  let known = null;
+  await run(btn, async () => {
+    toast(t('AddDownloading'));
+    const r = await call('runtime.add', { url });
+    load(r.init);
+    closeMore();
+    renderInstalled(); renderBuilds();
+    const k = kindOf(r.id);
+    toast(tf(k?.added ? 'AddReady' : 'AddKnown', k?.name || r.id));
+    if (k && !k.added && !(app.settings?.exes || {})[k.id]) known = k.id;
+    const card = $(`[data-build="${r.id}"]`) || $(`[data-use="${r.id}"]`);
+    if (card) { card.scrollIntoView({ block: 'center', behavior: 'smooth' }); gsap.fromTo(card.closest('.icard'), { scale: .97 }, { scale: 1, duration: .5, ease: 'back.out(2)' }); }
+  });
+  // A build SanLauncher already knows: straight to building it.
+  if (known) await installRuntime(btn, known);
+}
+$('#ghAdd').addEventListener('click', (e) => { const v = $('#ghLink').value.trim(); if (v) addRepo(e.currentTarget, v); });
+$('#ghLink').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#ghAdd').click(); });
 $('#buildFilter').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;

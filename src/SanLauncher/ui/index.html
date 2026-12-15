@@ -128,6 +128,11 @@
             <div class="dpanel">
               <div class="dbar"><div><b data-t="IMoreTitle"></b><span class="dim small" data-t="IFrom"></span></div><button class="iconbtn" id="moreClose" aria-label="Close"><i data-icon="x"></i></button></div>
               <div class="dbody scroll">
+                <div class="addlink">
+                  <b data-t="AddTitle"></b>
+                  <div class="pathrow"><input id="ghLink" spellcheck="false" data-ph="AddPh"><button class="pill pill-cyan" id="ghAdd"><i data-icon="s-download-minimalistic"></i><span data-t="AddGo"></span></button></div>
+                  <p class="hint" data-t="AddHint"></p>
+                </div>
                 <label class="search wide"><i data-icon="s-magnifier"></i><input id="buildSearch" data-ph="ISearch"></label>
                 <div class="toolbar">
                   <div class="chips" id="buildFilter">
@@ -410,6 +415,9 @@
             <div class="seg" id="sLang"><button data-v="auto">Auto</button><button data-v="pt">Português</button><button data-v="en">English</button></div>
             <div class="toggle-row"><button class="toggle" id="sMin"></button><span data-t="CloseOnPlay"></span></div>
             <div class="toggle-row"><button class="toggle" id="sGlass"></button><span data-t="GlassFx"></span></div>
+            <label class="beta-label"><span data-t="BetaTitle"></span> <span class="tag teal">BETA</span></label>
+            <div class="toggle-row"><button class="toggle" id="sBeta"></button><span data-t="BetaVr"></span></div>
+            <div class="beta-box" id="betaBox" hidden></div>
 
             <div class="actions spaced">
               <button class="pill pill-cyan" id="saveSettings"><span data-t="Save"></span></button>

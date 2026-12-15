@@ -135,7 +135,7 @@ static class SaveShots
     {
         var procs = new List<Process>();
         if (_game != null) procs.Add(_game);
-        foreach (var n in new[] { "victory", "vodka", "larp" }) procs.AddRange(Process.GetProcessesByName(n));
+        foreach (var n in Runtime.ProcessNames) procs.AddRange(Process.GetProcessesByName(n));
         foreach (var p in procs)
         {
             try

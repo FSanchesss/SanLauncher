@@ -6,7 +6,7 @@ using Microsoft.Win32;
 namespace SanLauncher.Core;
 
 /// <summary>A VIctory build SanLauncher knows how to get and start.</summary>
-public sealed record RuntimeKind(string Id, string Name, string Gpu, string Repo, bool PlayCommand, string Exe = "victory.exe", string? Cargo = null)
+public sealed record RuntimeKind(string Id, string Name, string Gpu, string Repo, bool PlayCommand, string Exe = "victory.exe", string? Cargo = null, bool Beta = false, string? Family = null, string EnvPrefix = "LARP_", bool Added = false)
 {
     public string Url => Repo.Length > 0 ? "https://github.com/" + Repo : "";
     public string SourceDir => Path.Combine(Settings.Home, Repo.Length > 0 ? Repo.Replace('/', '_') : "runtime");
@@ -14,16 +14,26 @@ public sealed record RuntimeKind(string Id, string Name, string Gpu, string Repo
     /// <summary>The cargo package that builds <see cref="Exe"/>.</summary>
     public string Package => Cargo ?? Path.GetFileNameWithoutExtension(Exe);
     /// <summary>larp: its own `run` command, LARP_* switches and settings.ini instead of VIctory's F1 file.</summary>
-    public bool IsLarp => Id is "larp" or "vodka";
+    public bool IsLarp => Family == "larp" || Id is "larp" or "vodka" or "sanvr";
     /// <summary>VODKA: a larp fork with more options (FOV, HDR, traffic...) and its own keyboard mode to switch off for a pad.</summary>
-    public bool IsVodka => Id == "vodka";
+    public bool IsVodka => Id is "vodka" or "sanvr";
+    /// <summary>The runtime whose option list (vodkaitems/larpitems) this one uses: SanVr is VODKA with VR.</summary>
+    public string OptionsId => Id == "sanvr" ? "vodka" : Family == "larp" ? "larp" : Id;
 }
 
 /// <summary>Which VIctory is in use, which ones exist, the PC's graphics card, and PortWatch's board.</summary>
 public static class Runtime
 {
     /// <summary>The public builds PortWatch ranks first for each vendor (2026-11-28).</summary>
-    public static readonly RuntimeKind[] Kinds =
+    /// <summary>The builds SanLauncher knows, then the ones the person added by their GitHub link.</summary>
+    public static RuntimeKind[] Kinds => Custom.Count == 0 ? Builtin : Builtin.Concat(Custom).ToArray();
+    public static List<RuntimeKind> Custom { get; set; } = new();
+
+    /// <summary>Executable names (without .exe) of every known build: the game's process is one of them.</summary>
+    public static string[] ProcessNames => Kinds.Select(k => Path.GetFileNameWithoutExtension(k.Exe))
+        .Where(n => n.Length > 0).Append("victory").Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+
+    static readonly RuntimeKind[] Builtin =
     {
         // NVIDIA: PortWatch #1, verified at about 20 fps; has `victory play` (DLSS, frame generation, F1 menu).
         new("nvidia", "VIctory-NVIDIA", "NVIDIA", "trustno1-coder/VIctory-NVIDIA", true),
@@ -35,6 +45,9 @@ public static class Runtime
         // VODKA: PortWatch #1 (2026-12-12, 93.8%, tested on an RTX 3070), a GPL fork of larp; the cargo
         // package is still "larp" (binary vodka.exe). Built from source; its launcher and downloads not used.
         new("vodka", "VODKA", "NVIDIA · AMD", "skuza-oss/vodka", false, "vodka.exe", "larp"),
+        // SanVr (beta): VODKA with a VR mode for OpenXR headsets, published with SanLauncher. Shown only when
+        // the person turns on the VR beta.
+        new("sanvr", "SanVr", "NVIDIA · AMD", "FSanchesss/SanVr", false, "SanVr.exe", "larp", Beta: true),
     };
 
     /// <summary>No runtime chosen yet: the launcher has no default build, each person picks the one they use.</summary>
@@ -49,6 +62,8 @@ public static class Runtime
     /// </summary>
     public static RuntimeKind ForExe(string exe, string fallback)
     {
+        // SanVr is a VODKA checkout: its file name says which it is.
+        if (Path.GetFileName(exe).Equals("SanVr.exe", StringComparison.OrdinalIgnoreCase)) return Kind("sanvr");
         var repo = RepoOf(exe);
         var known = repo == null ? null : Kinds.FirstOrDefault(k => k.Repo.Equals(repo, StringComparison.OrdinalIgnoreCase));
         if (known != null) return known;
@@ -230,9 +245,32 @@ public static class Runtime
                 gone = (bool?)e?["stats"]?["missing"] == true || e?["stats"]?["dmca"] is JsonObject,
                 url = "https://github.com/" + (string?)e?["repo"],
             })
-            .OrderBy(p => p.gone).ThenByDescending(p => p.playable).ThenByDescending(p => p.story).ThenByDescending(p => p.fps)
             .ToList();
-        return new { news, ports, builds, updated = (string?)j?["updated"] ?? "" };
+        // The Lab's board (PortWatch's main ranking since 2026-11-30): scores from testers' reports. Builds
+        // only there (Project Kovak...) are added; the ones in both take the Lab's score and FPS.
+        var lab = new Dictionary<string, (double Score, double Fps, bool Playable, string Gpu, int Reports)>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            var c = JsonNode.Parse(await http.GetStringAsync("https://portwatch-vi.xyz/data/community.json", ct));
+            if (c?["builds"] is JsonObject all)
+                foreach (var (_, b) in all)
+                {
+                    var repo = (string?)b?["repo"];
+                    if (string.IsNullOrEmpty(repo)) continue;
+                    var vendors = b?["byVendor"] is JsonObject v ? string.Join(" · ", v.Select(x => x.Key)) : "";
+                    lab[repo] = (Num(b?["lab"]?["score"]), Num(b?["gta"]?["fps"]), (bool?)b?["lab"]?["playable"] == true, vendors, (int?)b?["reports"] ?? 0);
+                }
+        }
+        catch { }
+        var merged = builds.Select(b => lab.TryGetValue(b.repo, out var l)
+                ? new { b.id, b.name, b.repo, gpu = b.gpu.Length > 0 ? b.gpu : l.Gpu, fps = l.Fps > 0 ? l.Fps : b.fps, playable = l.Playable ? 1 : b.playable, b.story, b.summary, b.gone, b.url, score = l.Score, reports = l.Reports }
+                : new { b.id, b.name, b.repo, b.gpu, b.fps, b.playable, b.story, b.summary, b.gone, b.url, score = 0.0, reports = 0 })
+            .Concat(lab.Where(l => !builds.Any(b => b.repo.Equals(l.Key, StringComparison.OrdinalIgnoreCase)))
+                .Select(l => new { id = l.Key, name = l.Key.Split('/')[1], repo = l.Key, gpu = l.Value.Gpu, fps = l.Value.Fps, playable = l.Value.Playable ? 1.0 : 0, story = 0.0,
+                    summary = "PortWatch Lab", gone = false, url = "https://github.com/" + l.Key, score = l.Value.Score, reports = l.Value.Reports }))
+            .OrderBy(p => p.gone).ThenByDescending(p => p.score).ThenByDescending(p => p.playable).ThenByDescending(p => p.fps)
+            .ToList();
+        return new { news, ports, builds = merged, updated = (string?)j?["updated"] ?? "" };
     }
 
     /// <summary>PortWatch's mod catalogue, each mod marked if testers saw it work on <paramref name="runtime"/>.</summary>

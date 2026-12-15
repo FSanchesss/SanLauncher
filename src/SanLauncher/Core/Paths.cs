@@ -68,5 +68,7 @@ public static class Paths
         !string.IsNullOrWhiteSpace(exe) && File.Exists(exe) &&
         (Path.GetFileName(exe).Equals("victory.exe", StringComparison.OrdinalIgnoreCase)
          || Path.GetFileName(exe).Equals("larp.exe", StringComparison.OrdinalIgnoreCase)
-         || Path.GetFileName(exe).Equals("vodka.exe", StringComparison.OrdinalIgnoreCase));
+         || Path.GetFileName(exe).Equals("vodka.exe", StringComparison.OrdinalIgnoreCase)
+         || Path.GetFileName(exe).Equals("SanVr.exe", StringComparison.OrdinalIgnoreCase)
+         || Runtime.Kinds.Any(k => k.Added && Path.GetFileName(exe).Equals(k.Exe, StringComparison.OrdinalIgnoreCase)));
 }

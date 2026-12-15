@@ -259,7 +259,7 @@ public partial class MainWindow : Window
                 var p = new Profile { Name = L.T("NewProfile") };
                 _s.Profiles.Add(p);
                 _s.Save();
-                return new { profiles = _s.Profiles, selected = _s.SelectedProfile, created = p.Id };
+                return new { profiles = _s.Shown, selected = _s.SelectedProfile, created = p.Id };
             }
             case "profile.delete":
             {
@@ -383,6 +383,19 @@ public partial class MainWindow : Window
             }
 
             case "settings.save": return SaveSettings(a);
+            case "runtime.add":
+            {
+                var repo = CustomRuntimes.ParseRepo((string?)a["url"] ?? "") ?? throw new InvalidOperationException(L.T("AddBadLink"));
+                var id = await CustomRuntimes.AddAsync(_s, repo, _life.Token);
+                return new { id, init = Init() };
+            }
+            case "beta.set":
+            {
+                _s.Beta = (bool?)a["on"] == true;
+                if (_s.Beta) { _s.VrProfileAdded = false; _s.EnsureVrProfile(); }
+                _s.Save();
+                return Init();
+            }
             case "runtime.info":
             {
                 var id = (string?)a["id"] ?? "";
@@ -402,6 +415,7 @@ public partial class MainWindow : Window
                 var dir = (bool?)a["files"] == true ? OwnedSource(id, exe) : null;
                 _s.Remember();
                 _s.RuntimeExes.Remove(id); _s.RuntimeData.Remove(id); _s.RuntimeCache.Remove(id);
+                if (_s.CustomRuntimes.RemoveAll(c => c.Id == id) > 0) CustomRuntimes.Register(_s);
                 if (_s.Runtime == id)
                 {
                     // Another installed build takes its place, or none.
@@ -527,13 +541,14 @@ public partial class MainWindow : Window
         version = typeof(MainWindow).Assembly.GetName().Version?.ToString(3),
         settings = new
         {
+            beta = _s.Beta,
             game = _s.GameDir, victory = _s.VictoryExe, data = _s.DataDir, bg = _s.BackgroundDir,
             officialArt = _s.OfficialArt, lang = _s.Language, minimize = _s.MinimizeOnPlay, runtime = _s.Runtime, glass = _s.Glass,
             larpCache = _s.LarpCacheDir, exes = _s.RuntimeExes, datas = _s.RuntimeData, caches = _s.RuntimeCache,
             owned = _s.OwnedAddons,
             gameOk = Paths.GameDirOk(_s.GameDir),
         },
-        profiles = _s.Profiles,
+        profiles = _s.Shown,
         selected = _s.Current.Id,
         art = ArtList(),
         tile = Paths.GameDirOk(_s.GameDir) && File.Exists(Path.Combine(_s.GameDir, "xbs_logo_480.png")) ? $"{Origin}{GameHost}/xbs_logo_480.png" : null,
@@ -546,7 +561,7 @@ public partial class MainWindow : Window
         runtime = RuntimeInfo(),
     };
 
-    object Profiles() => new { profiles = _s.Profiles, selected = _s.Current.Id };
+    object Profiles() => new { profiles = _s.Shown, selected = _s.Current.Id };
 
     object State()
     {
@@ -682,7 +697,7 @@ public partial class MainWindow : Window
         var kind = Runtime.ForExe(_s.VictoryExe, _s.Runtime);
         var changed = kind.IsLarp ? LarpSync.ReadBack(_s, p) : kind.PlayCommand && F1Sync.ReadBack(p);
         if (changed) _s.Save();
-        Push("game.exit", new { code, state = State(), f1Changed = changed, profiles = _s.Profiles, selected = _s.Current.Id });
+        Push("game.exit", new { code, state = State(), f1Changed = changed, profiles = _s.Shown, selected = _s.Current.Id });
     }
 
     // ================= saves =================
@@ -905,7 +920,9 @@ public partial class MainWindow : Window
         return new
         {
             selected = _s.Runtime,
-            kinds = Runtime.Kinds.Select(k => new { k.Id, k.Name, k.Gpu, k.Repo, url = k.Url, k.Exe }),
+            kinds = Runtime.Kinds.Where(k => !k.Beta || _s.Beta || _s.RuntimeExes.ContainsKey(k.Id))
+                .Select(k => new { k.Id, k.Name, k.Gpu, k.Repo, url = k.Url, k.Exe, k.Beta, larp = k.IsLarp, added = k.Added,
+                    built = k.Added && File.Exists(k.BuiltExe), opts = k.OptionsId }),
             streamBudget = GameRunner.StreamBudget(new Profile()),
             current = Runtime.Describe(_s.VictoryExe),
             gpus,

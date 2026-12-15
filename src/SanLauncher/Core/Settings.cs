@@ -96,6 +96,10 @@ public sealed class Settings
     /// <summary>Store ids of add-ons the user bought on their console account (LARP_OWNED, comma-separated),
     /// e.g. 9PN4LLBR8RCH for the Ultimate Edition Upgrade. Empty: none.</summary>
     public string OwnedAddons { get; set; } = "";
+    /// <summary>Builds added by their GitHub link (see CustomRuntimes).</summary>
+    public List<CustomRuntime> CustomRuntimes { get; set; } = new();
+    /// <summary>Beta features are on: the VR mode (SanVr and the VR installation).</summary>
+    public bool Beta { get; set; }
     /// <summary>The first-start setup was finished (or skipped): it is not shown again.</summary>
     public bool SetupDone { get; set; }
 
@@ -120,12 +124,16 @@ public sealed class Settings
 
     [JsonIgnore]
     public Profile Current =>
-        Profiles.FirstOrDefault(p => p.Id == SelectedProfile) ?? Profiles.FirstOrDefault() ?? AddDefaults();
+        Profiles.FirstOrDefault(p => p.Id == SelectedProfile && (Beta || !p.Vr)) ?? Profiles.FirstOrDefault(p => Beta || !p.Vr) ?? AddDefaults();
+
+    /// <summary>The installations shown: VR ones only with the beta on.</summary>
+    [JsonIgnore]
+    public List<Profile> Shown => Profiles.Where(p => Beta || !p.Vr).ToList();
 
     /// <summary>Adds the ready-made VR installation once: Series S, DLSS Performance, VR on.</summary>
     public void EnsureVrProfile()
     {
-        if (VrProfileAdded) return;
+        if (VrProfileAdded || !Beta) return;
         if (!Profiles.Any(p => p.Vr))
             Profiles.Add(new Profile { Name = "VR (Meta Quest)", Console = "series-s", Dlss = "performance", Vr = true });
         VrProfileAdded = true;
@@ -201,6 +209,7 @@ public sealed class Settings
                 var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath), Json);
                 if (s != null)
                 {
+                    SanLauncher.Core.CustomRuntimes.Register(s);
                     _ = s.Current;
                     s.EnsureVrProfile();
                     // Settings from before per-runtime paths: the selected runtime's become its own.
