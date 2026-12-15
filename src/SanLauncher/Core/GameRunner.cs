@@ -1,0 +1,241 @@
+using System.Diagnostics;
+using System.IO;
+
+namespace SanLauncher.Core;
+
+/// <summary>Starts the title through `victory play` with a profile's options.</summary>
+public static class GameRunner
+{
+    public static bool IsRunning() => new[] { "victory", "larp", "vodka" }.Any(n => Process.GetProcessesByName(n).Length > 0);
+
+    /// <summary>The runtime the selected executable is (larp.exe is larp whatever the setting says).</summary>
+    static RuntimeKind KindOf(Settings s) => Runtime.ForExe(s.VictoryExe, s.Runtime);
+
+    /// <summary>larp's --stream-budget: the installation's, or by the card's memory (8-10 GB cards: 2500 MB, larp's advice).</summary>
+    public static int StreamBudget(Profile p)
+    {
+        if (p.StreamBudget < 0) return 0;
+        if (p.StreamBudget > 0) return Math.Clamp(p.StreamBudget, 1000, 8000);
+        var vram = Runtime.VramMb();
+        return vram is > 0 and <= 6 * 1024 + 512 ? 1500 : vram is > 0 and <= 10 * 1024 + 512 ? 2500 : vram is > 0 and <= 12 * 1024 + 512 ? 3000 : 0;
+    }
+
+    /// <summary>larp's `run` arguments: the console it shows the title and the streaming budget.</summary>
+    static List<string> LarpArguments(Settings s, Profile p)
+    {
+        var a = new List<string> { "run", Path.Combine(s.GameDir, Paths.GameExe), "--execute", "--console", p.Console == "series-x" ? "series-x" : "series-s" };
+        var budget = StreamBudget(p);
+        if (budget > 0) { a.Add("--stream-budget"); a.Add(budget.ToString()); }
+        return a;
+    }
+
+    /// <summary>
+    /// larp's switches: its folders, the NVIDIA and AMD files VIctory fetched (DLSS, FSR), the controls
+    /// and button pictures of the installation, and its mod loader and MFG Unlocker off.
+    /// </summary>
+    static void LarpEnvironment(Settings s, Profile p, IDictionary<string, string?> env)
+    {
+        foreach (var key in env.Keys.Where(k => k.StartsWith("LARP_", StringComparison.OrdinalIgnoreCase)).ToList()) env.Remove(key);
+        var exeDir = Path.GetDirectoryName(s.VictoryExe)!;
+        env["LARP_GAME_DIR"] = s.GameDir;
+        env["LARP_DATA_DIR"] = Paths.DataDir(s);
+        if (!string.IsNullOrWhiteSpace(s.LarpCacheDir)) env["LARP_CACHE_DIR"] = s.LarpCacheDir;
+        // A source build puts the replacement shaders in target\shader-replace (a release package beside the exe).
+        var replace = new[] { Path.Combine(exeDir, "shader-replace"), Path.Combine(exeDir, "..", "shader-replace"), Path.Combine(exeDir, "..", "..", "shader-replace") }
+            .Select(Path.GetFullPath).FirstOrDefault(Directory.Exists);
+        if (replace != null) env["LARP_SHADER_REPLACE"] = replace;
+        var dlss = new[] { Path.Combine(exeDir, "dlss"), Path.Combine(Paths.VictoryHome, "nvidia-sdk", "Streamline", "bin", "x64") }
+            .FirstOrDefault(d => File.Exists(Path.Combine(d, "nvngx_dlss.dll")));
+        if (dlss != null) env["LARP_DLSS_PATH"] = dlss;
+        // AMD's FidelityFX runtime (FSR upscaling and frame generation, on any card): where VIctory-NVIDIA's
+        // frame generation download puts it (amd-fidelityfx) or its SDK fetcher (amd-sdk).
+        var fsr = FindFile(new[] { Path.Combine(exeDir, "fsr"), Path.Combine(Paths.VictoryHome, "amd-fidelityfx"), Path.Combine(Paths.VictoryHome, "amd-sdk") }, "amd_fidelityfx_loader_dx12.dll");
+        if (fsr != null) env["LARP_FSR_PATH"] = fsr;
+        var f1 = p.F1 ?? new();
+        f1.TryGetValue("VICTORY_CONTROLS", out var controls);
+        var keys = controls == "keyboard" || (string.IsNullOrEmpty(controls) && f1.GetValueOrDefault("VICTORY_MNK") == "1");
+        env["LARP_CONTROLS"] = keys ? "mnk" : "pad";
+        env["LARP_PROMPTS"] = keys ? "keys" : controls == "dualsense" ? "playstation" : "xbox";
+        // Only the mods installed and switched on in SanLauncher, from its own folder (ModStore).
+        env.Remove("LARP_MODS_DIR");
+        if (ModStore.AnyOn(s)) env["LARP_MODS_DIR"] = ModStore.ActiveDir(s);
+        else env["LARP_NO_MODS"] = "1";
+        // Add-ons the user bought on their Xbox account: only these durables get a valid licence.
+        if (!string.IsNullOrWhiteSpace(s.OwnedAddons)) env["LARP_OWNED"] = s.OwnedAddons.Trim();
+        if (KindOf(s).IsVodka)
+        {
+            // VODKA turns its keyboard+mouse layer on by itself (bindings.ini), which also drives the pad's
+            // buttons (A held for its auto-sprint): off unless the installation plays on the keyboard.
+            if (!keys) env["LARP_MNK"] = "0";
+            // VODKA loads any non-empty LARP_MFG_UNLOCKER as a DLL path, so the third-party mod stays off by
+            // leaving it unset.
+        }
+        else env["LARP_MFG_UNLOCKER"] = "0";
+        if (p.Vr)
+        {
+            // VR mode (VODKA's "vr" branch): first person, DLSS Performance for frame rate, no generated
+            // frames (each real frame goes to one eye). The profile's Extra lines can still override.
+            env["LARP_VR"] = "1";
+            env["LARP_FIRST_PERSON"] = "1";
+            env["LARP_UPSCALER"] = "dlss";
+            env["LARP_UPSCALER_SCALE"] = "0.5";
+            // Sharper in the headset: 1440p, the most VODKA takes on the Series S profile (Extra can override).
+            env["LARP_RESOLUTION"] = "2560x1440";
+            env["LARP_FRAME_GENERATION"] = "off";
+        }
+        foreach (var line in p.Extra.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var eq = line.IndexOf('=');
+            if (line.StartsWith('#') || eq <= 0) continue;
+            env[line[..eq].Trim()] = line[(eq + 1)..].Trim();
+        }
+    }
+
+    static string? FindFile(IEnumerable<string> roots, string name)
+    {
+        foreach (var root in roots.Where(Directory.Exists))
+        {
+            try
+            {
+                var f = Directory.EnumerateFiles(root, name, new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 5, IgnoreInaccessible = true }).FirstOrDefault();
+                if (f != null) return Path.GetDirectoryName(f);
+            }
+            catch { }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// larp loads the Agility SDK runtime (1.620) from D3D12\ beside larp.exe and makes no device
+    /// without it; a source build has none, so it is copied from a VIctory build that has it.
+    /// </summary>
+    static void EnsureAgility(Settings s)
+    {
+        var dir = Path.Combine(Path.GetDirectoryName(s.VictoryExe)!, "D3D12");
+        if (File.Exists(Path.Combine(dir, "D3D12Core.dll"))) return;
+        var from = s.RuntimeExes.Values.Concat(Runtime.Kinds.Select(k => k.BuiltExe))
+            .Where(e => !string.IsNullOrWhiteSpace(e) && File.Exists(e))
+            .Select(e => Path.Combine(Path.GetDirectoryName(e)!, "D3D12"))
+            .FirstOrDefault(d => File.Exists(Path.Combine(d, "D3D12Core.dll")));
+        if (from == null) throw new InvalidOperationException(L.T("LarpNoAgility"));
+        Directory.CreateDirectory(dir);
+        foreach (var f in Directory.GetFiles(from, "*.dll")) File.Copy(f, Path.Combine(dir, Path.GetFileName(f)), true);
+    }
+
+    /// <summary>
+    /// The arguments for `victory play`. Switches the launcher always sets:
+    /// MFG Unlocker off (a third-party mod that would be downloaded and injected) and no
+    /// automatic warm-up restart (a restart would look like the game closing).
+    /// </summary>
+    public static List<string> Arguments(Settings s, Profile p)
+    {
+        var exe = Path.Combine(s.GameDir, Paths.GameExe);
+        if (KindOf(s).IsLarp) return LarpArguments(s, p);
+        if (!Runtime.Kind(s.Runtime).PlayCommand)
+        {
+            // Builds on Marvis's VIctory without `play`: the plain start, the console profile and
+            // the extra switches (which go into the environment, see Start).
+            return new List<string> { "run", exe, "--execute", "--console", p.Console == "series-x" ? "series-x" : "series-s" };
+        }
+        var a = new List<string> { "play", exe };
+        if (p.Console != "series-x") a.Add("--series-s");
+        else { a.Add("--res"); a.Add(p.Resolution); }
+        a.Add("--dlss"); a.Add(p.Dlss);
+        a.Add("--fps"); a.Add(Math.Clamp(p.Fps, 1, 1000).ToString());
+        // Frame generation only when the installation asks for it.
+        if (p.FrameGen)
+        {
+            a.Add("--framegen"); a.Add(Math.Clamp(p.FrameGenX, 2, 6).ToString());
+            a.Add("--fg-type"); a.Add(p.FgType is "dlss" or "fsr" or "fsr4" ? p.FgType : "auto");
+        }
+        else a.Add("--no-framegen-ready");
+        var sets = new List<string> { "VICTORY_MFG_UNLOCKER=0", "VICTORY_WARMUP_RESTART=0", "VICTORY_PROMPTS=" + Prompts(p) };
+        // The picture and control options travel in the F1 menu's own file (F1Sync), not here: a
+        // switch passed with --set would win over a change made in F1 and saved with "save and restart".
+        foreach (var line in p.Extra.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (line.StartsWith('#') || !line.Contains('=')) continue;
+            sets.Add(line);
+        }
+        foreach (var x in sets) { a.Add("--set"); a.Add(x); }
+        return a;
+    }
+
+    /// <summary>
+    /// The button pictures the game shows. VIctory-NVIDIA draws keyboard keys over the
+    /// controller's pictures unless VICTORY_PROMPTS=gamepad (since fea7bb3c), whatever the
+    /// controls mode is: so keys only when the profile plays with keyboard and mouse.
+    /// </summary>
+    public static string Prompts(Profile p)
+    {
+        var f1 = p.F1 ?? new();
+        f1.TryGetValue("VICTORY_CONTROLS", out var controls);
+        f1.TryGetValue("VICTORY_MNK", out var mnk);
+        var keys = controls == "keyboard" || (string.IsNullOrEmpty(controls) && mnk == "1");
+        return keys ? "keys" : "gamepad";
+    }
+
+    /// <summary>Starts the game in its own console window (VIctory asks its one-time questions there).</summary>
+    public static Process Start(Settings s, Profile p, bool preload = false)
+    {
+        if (!Paths.GameDirOk(s.GameDir)) throw new InvalidOperationException(L.T("InvalidGame"));
+        if (!Paths.VictoryOk(s.VictoryExe)) throw new InvalidOperationException(L.T("InvalidVictory"));
+        if (IsRunning()) throw new InvalidOperationException(L.T("AlreadyRunning"));
+        var kind = KindOf(s);
+        if (p.Vr && !kind.IsVodka) throw new InvalidOperationException(L.T("VrNeedsVodka"));
+        // The mods folder of this runtime gets exactly the mods that are on (the runtime may have changed).
+        try { ModStore.Sync(s); } catch (Exception ex) { Log.Write("mods: " + ex.Message); }
+        var psi = new ProcessStartInfo(s.VictoryExe)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = false,
+            WorkingDirectory = Path.GetDirectoryName(s.VictoryExe)!,
+        };
+        foreach (var arg in Arguments(s, p)) psi.ArgumentList.Add(arg);
+        if (kind.IsLarp)
+        {
+            EnsureAgility(s);
+            // First start of this installation on larp: it takes what larp's file already holds.
+            if (LarpSync.Get(s, p) == null) LarpSync.ReadBack(s, p);
+            LarpSync.Write(s, p);
+            LarpEnvironment(s, p, psi.Environment);
+            return Process.Start(psi) ?? throw new InvalidOperationException(Path.GetFileName(s.VictoryExe) + " did not start");
+        }
+        // The installation goes into F1's file, so the game starts with it and F1 shows it.
+        if (kind.PlayCommand) F1Sync.Write(p);
+        // `play --preload`: every shader is made with this start's settings first (the cache key
+        // depends on them, so a bare `victory preload` does not help a start with other settings).
+        if (preload && Runtime.Kind(s.Runtime).PlayCommand) psi.ArgumentList.Add("--preload");
+        // A clean environment for VIctory: none of the caller's VICTORY_* switches leak in.
+        foreach (var key in psi.Environment.Keys.Where(k => k.StartsWith("VICTORY_", StringComparison.OrdinalIgnoreCase)).ToList())
+        {
+            if (key.Equals("VICTORY_HOME", StringComparison.OrdinalIgnoreCase)) continue;
+            psi.Environment.Remove(key);
+        }
+        if (!string.IsNullOrWhiteSpace(s.DataDir)) psi.Environment["VICTORY_DATA_DIR"] = s.DataDir;
+        if (!Runtime.Kind(s.Runtime).PlayCommand)
+        {
+            // No `play` command to pass switches to: they go into the environment instead.
+            foreach (var line in p.Extra.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var eq = line.IndexOf('=');
+                if (line.StartsWith('#') || eq <= 0) continue;
+                psi.Environment[line[..eq].Trim()] = line[(eq + 1)..].Trim();
+            }
+        }
+        return Process.Start(psi) ?? throw new InvalidOperationException("victory.exe did not start");
+    }
+
+    /// <summary>Runs a victory.exe command (like get-dlss) in its own console window that stays open.</summary>
+    public static void RunTool(Settings s, string command)
+    {
+        if (!Paths.VictoryOk(s.VictoryExe)) throw new InvalidOperationException(L.T("InvalidVictory"));
+        // cmd strips the outer quotes of /k "..." and keeps the inner ones around the path.
+        var psi = new ProcessStartInfo("cmd.exe", $"/k \"\"{s.VictoryExe}\" {command}\"")
+        {
+            UseShellExecute = true,
+            WorkingDirectory = Path.GetDirectoryName(s.VictoryExe)!,
+        };
+        Process.Start(psi);
+    }
+}

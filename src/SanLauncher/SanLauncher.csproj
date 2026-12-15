@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>false</UseWindowsForms>
+    <AssemblyName>SanLauncher</AssemblyName>
+    <RootNamespace>SanLauncher</RootNamespace>
+    <Version>0.1.0</Version>
+    <Product>SanLauncher</Product>
+    <Description>Unofficial launcher for running your own Xbox Series dump on VIctory.</Description>
+    <ApplicationIcon>Assets\sanlauncher.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <!-- dotnet publish -c Release: one self-contained SanLauncher.exe, nothing to install -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>embedded</DebugType>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\sanlauncher.ico" />
+    <!-- The web UI (HTML, CSS, JS, GSAP) lives inside SanLauncher.exe and is served as https://sanlauncher.app/ -->
+    <EmbeddedResource Include="ui\**\*" LogicalName="ui/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Assets\sanicon.svg" LogicalName="ui/img/sanicon.svg" />
+    <!-- Noamb15/gta6-ps5-to-victory's Xbox app helper, unchanged (MIT); written out next to the settings at run time -->
+    <EmbeddedResource Include="Xbox\xbox_broker.ps1" LogicalName="xbox/xbox_broker.ps1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+  </ItemGroup>
+
+</Project>

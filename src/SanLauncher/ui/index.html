@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'">
+  <title>SanLauncher</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <!-- Title bar: the name in the logo's font, Windows' window buttons on the right; drags the window -->
+  <div id="titlebar">
+    <span class="tb-name">SanLauncher</span>
+    <div class="tb-win">
+      <button data-win="min" aria-label="Minimize"><svg viewBox="0 0 12 12"><path d="M1.5 6.5h9"/></svg></button>
+      <button data-win="max" aria-label="Maximize"><svg class="tb-max" viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9" rx="1.5"/></svg><svg class="tb-restore" viewBox="0 0 12 12"><rect x="1.5" y="3.5" width="7" height="7" rx="1.3"/><path d="M3.5 3.5V3a1.5 1.5 0 0 1 1.5-1.5h4A1.5 1.5 0 0 1 10.5 3v4A1.5 1.5 0 0 1 9 8.5h-.5"/></svg></button>
+      <button data-win="close" class="close" aria-label="Close"><svg viewBox="0 0 12 12"><path d="m2 2 8 8M10 2l-8 8"/></svg></button>
+    </div>
+  </div>
+  <div id="app">
+    <!-- Left rail: the only navigation -->
+    <aside id="rail">
+      <div class="brand" id="brand"><img src="img/sanicon.svg" alt=""></div>
+      <nav id="menu">
+        <div class="hl" id="hl"></div>
+        <button data-page="play" class="on" data-tip="NavHome"><i data-icon="s-home-2"></i></button>
+        <button data-page="profiles" data-tip="NavInstalls"><i data-icon="s-widget-2"></i></button>
+        <span class="sep"></span>
+        <button data-page="saves" data-tip="NavSaves"><i data-icon="s-diskette"></i></button>
+        <button data-page="xbox" data-tip="NavXbox"><i data-icon="s-xbox"></i></button>
+        <span class="sep"></span>
+        <button data-page="mp" data-tip="NavMp"><i data-icon="s-users-group-rounded"></i></button>
+        <button data-page="mods" data-tip="NavMods"><i data-icon="s-box"></i></button>
+        <button data-page="news" data-tip="NavNews"><i data-icon="s-document-text"></i><em class="dot" id="newsDot" hidden></em></button>
+        <span class="grow"></span>
+        <button class="heart" data-page="support" id="supportRail" data-tip="Support" hidden><i data-icon="s-heart"></i></button>
+        <button data-page="settings" data-tip="NavSettings"><i data-icon="s-settings"></i></button>
+      </nav>
+    </aside>
+
+    <section id="main">
+      <header id="top">
+        <div class="ttl"><h1 id="pageTitle"></h1><p id="pageSub"></p></div>
+        <button class="upchip" id="updChip" hidden><i data-icon="s-download-minimalistic"></i><span id="updChipText"></span></button>
+        <button class="iconbtn" id="bell" data-tip="Bell"><i data-icon="s-bell"></i><em class="dot" id="bellDot" hidden></em></button>
+      </header>
+
+      <div id="pages">
+        <!-- HOME -->
+        <div class="page" id="page-play">
+          <section class="hero" id="hero">
+            <div id="art"><div class="slide" id="slideA"></div><div class="slide" id="slideB"></div></div>
+            <div class="hshade"></div>
+            <div class="hlast" id="lastPlayed"></div>
+            <div class="htext">
+              <span class="hchip" id="heroChip"><i data-icon="s-clock-circle"></i><span id="gameState"></span></span>
+              <div class="htitle" data-t="GameTitle"></div>
+              <div class="hsave" id="lastSave"></div>
+            </div>
+            <div class="hacts">
+              <button class="rbtn" id="shaderBtn" data-tip="HShaders" hidden><i data-icon="s-cpu-bolt"></i><span class="pulse"></span></button>
+              <button class="rbtn" id="gearBtn" data-tip="HGear"><i data-icon="s-settings"></i></button>
+              <button class="rbtn" id="detailsBtn" data-tip="HInfo" aria-expanded="false"><i data-icon="s-info-circle"></i></button>
+              <button class="cta" id="playBtn"><i data-icon="s-play"></i><span id="playLabel" data-t="HPlay"></span></button>
+              <button class="cta" id="setupBtn" hidden><i data-icon="s-settings"></i><span data-t="HSetup"></span></button>
+            </div>
+            <!-- Everything technical, folded away until asked for -->
+            <div class="details" id="profileDetails" hidden>
+              <div class="dhead"><div class="kicker" data-t="HInstall"></div><button class="dclose" id="detailsClose" aria-label="Fechar"><i data-icon="x"></i></button></div>
+              <div class="option">
+                <button class="round" id="prevProfile"><i data-icon="s-alt-arrow-left"></i></button>
+                <div class="optval" id="optval">
+                  <div class="console" id="consoleBadge"></div>
+                  <div class="optname" id="profileName"></div>
+                  <div class="summary" id="profileSummary"></div>
+                </div>
+                <button class="round" id="nextProfile"><i data-icon="s-alt-arrow-right"></i></button>
+              </div>
+              <div class="dots" id="profileDots"></div>
+              <div class="dtitle" id="detailsTitle" hidden></div>
+              <div class="dgrid" id="detailRows"></div>
+              <div class="dlabel" data-t="DControls"></div>
+              <div class="ctrlpick" id="ctrlPick">
+                <button data-v="gamepad"><i data-icon="gamepad"></i><span data-t="CtrlPad"></span></button>
+                <button data-v="keyboard"><i data-icon="keyboard"></i><span data-t="CtrlKeys"></span></button>
+                <button data-v="dualsense"><i data-icon="gamepad"></i><span>DualSense</span></button>
+              </div>
+              <button class="link small" id="editInstall"><span data-t="EditInstall"></span><i data-icon="arrow"></i></button>
+            </div>
+          </section>
+
+          <section class="homegrid">
+            <div class="card story">
+              <div class="chead"><span data-t="HStory"></span><span class="grow"></span><button class="mini" id="storyGo" aria-label="Saves"><i data-icon="s-alt-arrow-right"></i></button></div>
+              <div class="spct" id="storyPct" hidden><b id="storyPctText"></b><div class="bar"><div id="storyBar"></div></div></div>
+              <div class="dim small" data-t="HRecent"></div>
+              <div class="slist" id="storyList"></div>
+            </div>
+            <div class="newsstrip">
+              <div class="nshead">
+                <div class="bars" id="newsBars"></div>
+                <span data-t="HNews"></span>
+                <button class="link" id="allNews"><span data-t="HAllNews"></span><i data-icon="s-arrow-right-up"></i></button>
+              </div>
+              <div class="ncards" id="homeNews"></div>
+            </div>
+          </section>
+          <div class="status" id="status" hidden></div>
+        </div>
+
+        <!-- INSTALLATIONS -->
+        <div class="page scroll" id="page-profiles" hidden>
+          <!-- The game's edition and add-ons, like the console's own picker: each with its Store cover -->
+          <div class="label" data-t="EdTitle"></div>
+          <div class="editions" id="editions"></div>
+          <div class="dim small ed-note" id="edNote"></div>
+
+          <div class="toolbar">
+            <span class="label"><span data-t="IInstalled"></span><em id="installedCount"></em></span>
+            <span class="grow"></span>
+            <button class="search search-btn" id="moreOpen"><i data-icon="s-magnifier"></i><span data-t="IMore"></span></button>
+          </div>
+          <div class="icards" id="installed"></div>
+
+          <!-- More builds to get, from PortWatch's list: out of the way until asked for -->
+          <div class="drawer" id="more" hidden>
+            <div class="dpanel">
+              <div class="dbar"><div><b data-t="IMoreTitle"></b><span class="dim small" data-t="IFrom"></span></div><button class="iconbtn" id="moreClose" aria-label="Close"><i data-icon="x"></i></button></div>
+              <div class="dbody scroll">
+                <label class="search wide"><i data-icon="s-magnifier"></i><input id="buildSearch" data-ph="ISearch"></label>
+                <div class="toolbar">
+                  <div class="chips" id="buildFilter">
+                    <button data-v="all" class="on" data-t="IAll"></button><button data-v="NVIDIA">NVIDIA</button><button data-v="AMD">AMD</button><button data-v="best" data-t="IBest"></button>
+                  </div>
+                  <span class="grow"></span>
+                  <button class="iconbtn" id="buildRefresh" aria-label="Refresh"><i data-icon="s-refresh"></i></button>
+                </div>
+                <div class="lrows" id="buildList"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- The selected installation's settings: VIctory's F1 or larp/VODKA's F10 -->
+          <div class="drawer" id="editor" hidden>
+            <div class="dpanel">
+              <div class="dbar"><div><b data-t="IEditTitle"></b><span class="dim small" id="editorRuntime"></span></div><button class="iconbtn" id="editorClose" aria-label="Close"><i data-icon="x"></i></button></div>
+              <div class="dbody scroll">
+                <div class="label" data-t="IPresets"></div>
+                <div class="rows" id="profileList"></div>
+                <div class="actions">
+                  <button class="pill pill-ghost" id="newProfile"><i data-icon="plus"></i><span data-t="NewProfile"></span></button>
+                  <button class="pill pill-ghost" id="deleteProfile"><i data-icon="trash"></i><span data-t="Delete"></span></button>
+                </div>
+                <label data-t="Name"></label>
+                <input id="pName" maxlength="40">
+                <label data-t="Console"></label>
+                <div class="consoles" id="pConsole">
+                  <button data-v="series-s"><span class="cglyph" data-console="series-s"></span><b>SERIES S</b><small data-t="SeriesSHint"></small></button>
+                  <button data-v="series-x"><span class="cglyph" data-console="series-x"></span><b>SERIES X</b><small data-t="SeriesXHint"></small></button>
+                </div>
+                <div class="vic-only">
+                  <label data-t="Resolution"></label>
+                  <div class="seg" id="pRes"><button data-v="1440">1440p</button><button data-v="1080to1440">1080p → 1440p</button><button data-v="4k">4K</button></div>
+                  <label data-t="Dlss"></label>
+                  <div class="seg" id="pDlss"><button data-v="off">Off</button><button data-v="dlaa">DLAA</button><button data-v="quality">Quality</button><button data-v="balanced">Balanced</button><button data-v="performance">Performance</button><button data-v="ultraperformance">Ultra Perf.</button></div>
+                  <div class="hint" data-t="SeriesSDlssHint"></div>
+                  <label data-t="FpsCap"></label>
+                  <div class="range"><input type="range" id="pFps" min="20" max="120" step="5"><output id="pFpsOut"></output></div>
+                  <div class="toggle-row"><button class="toggle" id="pVr"></button><span data-t="VrToggle"></span></div>
+                  <div class="toggle-row"><button class="toggle" id="pFrameGen"></button><span data-t="FrameGen"></span></div>
+                  <div class="fgopts" id="fgOpts">
+                    <div class="seg" id="pFgX"><button data-v="2">2×</button><button data-v="3">3×</button><button data-v="4">4×</button><button data-v="5">5×</button><button data-v="6">6×</button></div>
+                    <div class="seg" id="pFgType"><button data-v="auto">Auto</button><button data-v="dlss">DLSS FG</button><button data-v="fsr">FSR 3</button><button data-v="fsr4">FSR 4 (exp.)</button></div>
+                  </div>
+                  <div class="f1note"><i data-icon="sliders"></i><span data-t="F1Synced"></span></div>
+                  <div id="f1Sections"></div>
+                </div>
+                <div class="larp-only" hidden>
+                  <label data-t="StreamBudget"></label>
+                  <div class="seg" id="pBudget"><button data-v="0"></button><button data-v="2000">2000 MB</button><button data-v="2500">2500 MB</button><button data-v="3000">3000 MB</button><button data-v="3500">3500 MB</button><button data-v="-1" data-t="StreamGame"></button></div>
+                  <div class="hint" data-t="StreamBudgetHint"></div>
+                  <div class="f1note"><i data-icon="sliders"></i><span data-t="LarpSynced"></span></div>
+                  <div id="larpSections"></div>
+                </div>
+                <button class="fold" id="extraFold"><span data-t="MoreOptions"></span><em class="fcount" id="extraCount"></em><i data-icon="chevR"></i></button>
+                <div class="f1group" hidden>
+                  <label data-t="Extra"></label>
+                  <textarea id="pExtra" rows="3" spellcheck="false"></textarea>
+                </div>
+              </div>
+              <div class="dfoot"><button class="pill pill-cyan" id="saveProfile"><span data-t="Save"></span></button></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SAVES -->
+        <div class="page" id="page-saves" hidden>
+          <div class="cols cols-r360">
+            <div class="card scroll">
+              <div class="chead"><span data-t="SStory"></span><em class="dim small" id="storyCount"></em><span class="grow"></span><span class="spct inline" id="savesPct" hidden><span id="savesPctText"></span><span class="bar"><span id="savesBar"></span></span></span></div>
+              <div class="srows" id="saveList"></div>
+              <button class="fold" id="otherFold"><span data-t="SOther"></span><i data-icon="chevR"></i></button>
+              <div class="srows" id="otherList" hidden></div>
+            </div>
+            <div class="stack">
+              <div class="card">
+                <div class="chead"><span data-t="SBackups"></span><span class="grow"></span><button class="mini" id="openSavesBtn" aria-label="Folder"><i data-icon="s-folder"></i></button></div>
+                <p class="dim small" data-t="SBackupsHint"></p>
+                <div class="actions col">
+                  <button class="pill pill-white" id="backupBtn"><span data-t="SBackupNow"></span></button>
+                  <button class="pill pill-ghost" id="restoreBtn"><span data-t="SRestore"></span></button>
+                </div>
+              </div>
+              <button class="xpromo" id="xboxPromo">
+                <span class="xpimg" id="xboxPromoArt"></span>
+                <span class="xptext">
+                  <span class="xpk"><i data-icon="s-xbox"></i>XBOX</span>
+                  <b data-t="SXboxTitle"></b>
+                  <span data-t="SXboxText"></span>
+                  <span class="xpgo"><span data-t="SXboxGo"></span><i data-icon="s-alt-arrow-right"></i></span>
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- XBOX -->
+        <div class="page" id="page-xbox" hidden>
+          <section class="band" id="xbBand">
+            <span class="bimg" id="xbArt"></span>
+            <span class="xlogo"><i data-icon="s-xbox"></i></span>
+            <div class="btext" id="xsStart">
+              <b data-t="XConnectTitle"></b><span data-t="XNoPassword"></span>
+            </div>
+            <div class="btext" id="xsWhoBox" hidden>
+              <span class="dim small" data-t="XConnected"></span><b id="xsWho"></b><span data-t="XNoPassword"></span>
+            </div>
+            <button class="pill pill-cyan" id="xsCompare"><span data-t="XConnect"></span></button>
+            <button class="pill pill-glass" id="xsRefresh" hidden><i data-icon="s-refresh"></i><span data-t="XCompareAgain"></span></button>
+          </section>
+          <div class="xsstep" id="xsStep" hidden></div>
+          <div class="cols cols-r330" id="xsBody" hidden>
+            <div class="card scroll">
+              <div class="xshead"><span></span><span><i data-icon="s-monitor"></i><span data-t="XPc"></span></span><span></span><span><i data-icon="s-xbox"></i><span data-t="XXbox"></span></span></div>
+              <div class="xsrows" id="xsList"></div>
+              <p class="dim small" data-t="XOnlyStory"></p>
+            </div>
+            <div class="stack">
+              <div class="card">
+                <b class="big" id="xsCount"></b>
+                <div class="actions col">
+                  <button class="pill pill-cyan" id="xsSend" disabled><i data-icon="s-upload-minimalistic"></i><span data-t="XSend"></span></button>
+                  <button class="pill pill-ghost" id="xsPull"><i data-icon="s-download-minimalistic"></i><span data-t="XPull"></span></button>
+                </div>
+              </div>
+              <div class="card grow">
+                <span class="kick"><i data-icon="s-shield-check"></i><span data-t="XBefore"></span></span>
+                <p class="small" data-t="XBefore1"></p>
+                <p class="small" data-t="XBefore2"></p>
+                <span class="grow"></span>
+                <button class="link small" id="xsBackups"><i data-icon="s-folder"></i><span data-t="XBackups"></span></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- MULTIPLAYER -->
+        <div class="page" id="page-mp" hidden>
+          <section class="band tall" id="mpBand">
+            <span class="bimg" id="mpArt"></span>
+            <div class="btext wide">
+              <span class="kick" data-t="MKicker"></span>
+              <b class="huge" data-t="MTitle"></b>
+              <span data-t="MText"></span>
+            </div>
+            <div class="bstate"><i data-icon="s-danger-triangle"></i><span><b data-t="MReady"></b><small data-t="MClientText"></small></span></div>
+          </section>
+          <div class="toolbar">
+            <div class="chips" id="mpFilter">
+              <button data-v="all" class="on" data-t="MAll"></button><button data-v="rp" data-t="MRp"></button><button data-v="free" data-t="MFree"></button><button data-v="official" data-t="MOfficial"></button><button data-v="open" data-t="MOpen"></button>
+            </div>
+            <span class="dim small" id="mpCount"></span>
+            <span class="grow"></span>
+            <label class="search"><i data-icon="s-magnifier"></i><input id="mpSearch" data-ph="MSearch"></label>
+            <button class="iconbtn" id="mpRefresh" aria-label="Refresh"><i data-icon="s-refresh"></i></button>
+          </div>
+          <div class="lrows scroll fill" id="mpList"></div>
+        </div>
+
+        <!-- MODS -->
+        <div class="page" id="page-mods" hidden>
+          <div class="card row-card">
+            <span class="sq"><i data-icon="s-box"></i></span>
+            <span class="grow"><b data-t="ModOn"></b><span class="dim small block" data-t="ModOnHint"></span></span>
+            <button class="toggle" id="modsOn"></button>
+          </div>
+          <div class="cols cols-l360">
+            <div class="card">
+              <div class="chead"><span data-t="ModInstalled"></span></div>
+              <p class="dim small" id="modNone" data-t="ModNone"></p>
+              <div class="mlist" id="modMine"></div>
+              <span class="grow"></span>
+              <p class="dim small" data-t="ModWarn"></p>
+            </div>
+            <div class="stack">
+              <div class="toolbar">
+                <b class="big" data-t="ModExplore"></b>
+                <span class="grow"></span>
+                <label class="search"><i data-icon="s-magnifier"></i><input id="modSearch" data-ph="ModSearch"></label>
+              </div>
+              <div class="chips small-chips" id="modFilter"></div>
+              <div class="mgrid scroll" id="modList"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- NEWS -->
+        <div class="page" id="page-news" hidden>
+          <div class="cols cols-r360">
+            <div class="stack">
+              <button class="feature" id="newsFeature"></button>
+              <div class="toolbar">
+                <div class="chips" id="newsFilter"></div>
+                <span class="grow"></span>
+                <span class="dim small" data-t="NSource"></span>
+              </div>
+              <div class="ngrid scroll" id="newsGrid"></div>
+            </div>
+            <div class="card scroll">
+              <div class="chead"><span data-t="NUpdates"></span></div>
+              <p class="dim small" data-t="NUpdatesSub"></p>
+              <div id="runtimeCard"></div>
+              <div class="label" data-t="NCommits"></div>
+              <div class="clist" id="commitList"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUPPORT: donation pages, each card opens its platform in the browser -->
+        <div class="page scroll" id="page-support" hidden>
+          <div class="donate-head">
+            <i data-icon="s-heart"></i>
+            <h2 data-t="SupportTitle"></h2>
+            <p data-t="SupportText"></p>
+          </div>
+          <div class="donate-grid">
+            <button class="donate" id="supportPix">
+              <span class="donate-logo"><img src="img/livepix.svg" alt="LivePix"></span>
+              <span class="donate-where" data-t="SupportPixWhere"></span>
+              <span class="donate-methods"><span class="method"><i data-icon="s-pix"></i>Pix</span></span>
+              <span class="pill pill-white"><i class="site" data-icon="s-pix"></i><span data-t="SupportPix"></span></span>
+            </button>
+            <button class="donate" id="supportKofi">
+              <span class="donate-logo kofi"><i data-icon="s-kofi"></i><b>Ko-fi</b></span>
+              <span class="donate-where" data-t="SupportKofiWhere"></span>
+              <span class="donate-methods">
+                <span class="method"><i data-icon="card"></i><span data-t="SupportCard"></span></span>
+                <span class="method"><i data-icon="s-paypal"></i>PayPal</span>
+                <span class="method mono"><i data-icon="s-visa"></i><i data-icon="s-mastercard"></i></span>
+              </span>
+              <span class="pill pill-white"><i class="site" data-icon="s-kofi"></i><span data-t="SupportKofi"></span></span>
+            </button>
+            <div class="donate crypto" id="supportCrypto" hidden>
+              <span class="donate-logo crypto-logo"><i data-icon="s-tether" class="usdt"></i><b>USDT</b><span class="net"><i data-icon="s-solana"></i>Solana</span></span>
+              <span class="donate-where" data-t="SupportCryptoWhere"></span>
+              <span class="qr" id="cryptoQr"></span>
+              <span class="addr" id="cryptoAddr"></span>
+              <button class="pill pill-white" id="cryptoCopy"><i data-icon="s-tether" class="usdt"></i><span data-t="SupportCopy"></span></button>
+              <span class="donate-warn" data-t="SupportCryptoWarn"></span>
+            </div>
+          </div>
+          <p class="donate-note"><i data-icon="s-shield-check"></i><span data-t="SupportSafe"></span></p>
+        </div>
+
+        <!-- SETTINGS -->
+        <div class="page" id="page-settings" hidden>
+          <div class="card form-card scroll">
+            <div class="kicker" data-t="SectionRuntime"></div>
+            <div class="consoles runtimes" id="sRuntime"></div>
+            <p class="hint" id="gpuHint"></p>
+            <label data-t="VictoryExe"></label>
+            <div class="pathrow"><input id="sVictory" spellcheck="false"><button class="pill pill-ghost" data-browse="victory" data-for="sVictory"><i data-icon="s-folder"></i><span data-t="Browse"></span></button></div>
+            <div class="actions">
+              <button class="pill pill-ghost" id="buildBtn"><i data-icon="hammer"></i><span id="buildLabel"></span></button>
+              <button class="pill pill-ghost" id="checkBtn"><i data-icon="s-refresh"></i><span data-t="CheckUpdates"></span></button>
+              <button class="pill pill-ghost nv-only" id="dlssBtn"><i data-icon="s-download-minimalistic"></i><span data-t="GetDlss"></span></button>
+              <button class="pill pill-ghost nv-only" id="preloadBtn"><i data-icon="s-cpu-bolt"></i><span data-t="Preload"></span></button>
+              <button class="pill pill-ghost nv-only" id="d3dBtn"><i data-icon="s-download-minimalistic"></i><span>Windows 10 · Agility SDK</span></button>
+            </div>
+            <p class="hint" id="buildHint"></p>
+            <p class="hint" data-rt="larp" data-t="LarpHint" hidden></p>
+            <p class="hint" data-rt="vodka" data-t="VodkaHint" hidden></p>
+
+            <div class="kicker spaced" data-t="SectionGame"></div>
+            <label data-t="GameFolder"></label>
+            <div class="pathrow"><input id="sGame" spellcheck="false"><button class="pill pill-ghost" data-browse="folder" data-for="sGame"><i data-icon="s-folder"></i><span data-t="Browse"></span></button></div>
+            <label data-t="DataDir"></label>
+            <div class="pathrow"><input id="sData" spellcheck="false"><button class="pill pill-ghost" data-browse="folder" data-for="sData"><i data-icon="s-folder"></i><span data-t="Browse"></span></button></div>
+            <div class="larp-only" hidden>
+              <label data-t="LarpCache"></label>
+              <div class="pathrow"><input id="sLarpCache" spellcheck="false"><button class="pill pill-ghost" data-browse="folder" data-for="sLarpCache"><i data-icon="s-folder"></i><span data-t="Browse"></span></button></div>
+            </div>
+
+            <div class="kicker spaced" data-t="SectionLook"></div>
+            <div class="toggle-row"><button class="toggle" id="sArt"></button><span data-t="OfficialArt"></span></div>
+            <label data-t="BgDir"></label>
+            <div class="pathrow"><input id="sBg" spellcheck="false"><button class="pill pill-ghost" data-browse="folder" data-for="sBg"><i data-icon="s-folder"></i><span data-t="Browse"></span></button></div>
+            <label data-t="Language"></label>
+            <div class="seg" id="sLang"><button data-v="auto">Auto</button><button data-v="pt">Português</button><button data-v="en">English</button></div>
+            <div class="toggle-row"><button class="toggle" id="sMin"></button><span data-t="CloseOnPlay"></span></div>
+            <div class="toggle-row"><button class="toggle" id="sGlass"></button><span data-t="GlassFx"></span></div>
+
+            <div class="actions spaced">
+              <button class="pill pill-cyan" id="saveSettings"><span data-t="Save"></span></button>
+              <button class="pill pill-ghost" id="logsBtn"><i data-icon="file"></i><span data-t="Logs"></span></button>
+            </div>
+            <div class="wordmark" aria-label="SanLauncher"><img src="img/sanicon.svg" alt=""><b>SANLAUNCHER</b></div>
+            <p class="hint" id="aboutLine"></p>
+            <button class="link small" id="redoSetup"><span data-t="SetupRedo"></span></button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <footer id="pad">
+    <div class="padstate" id="padState" hidden><i data-icon="s-gamepad"></i><span data-t="PadOn"></span></div>
+    <div class="prompts" id="prompts" hidden>
+      <span class="prompt-hint" id="promptPages"><b class="bumper">LB</b><b class="bumper">RB</b><span data-t="Pages"></span></span>
+      <button class="prompt" id="promptPlay"><span data-t="HPlay"></span><b>A</b></button>
+      <button class="prompt" id="promptBack" hidden><span data-t="Back"></span><b>B</b></button>
+    </div>
+  </footer>
+
+  <div class="tip" id="tip"></div>
+  <div class="toast" id="toast"></div>
+  <div class="modal" id="modal" hidden>
+    <div class="modal-box">
+      <div class="bigtitle" id="modalTitle"></div>
+      <p class="body" id="modalText"></p>
+      <label class="mcheck" id="modalCheck" hidden><input type="checkbox" id="modalCheckBox"><span id="modalCheckText"></span></label>
+      <div class="actions end">
+        <button class="pill pill-ghost" id="modalNo"><span data-t="Cancel"></span><b class="glyph">B</b></button>
+        <button class="pill pill-cyan" id="modalYes"><span data-t="Continue"></span><b class="glyph">A</b></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- First start: a few steps, then the person plays -->
+  <div class="setup" id="setup" hidden>
+    <div class="setup-card">
+      <div class="setup-dots" id="setupDots"></div>
+      <div class="setup-body" id="setupBody"></div>
+      <div class="setup-foot">
+        <button class="link small" id="setupSkip"><span data-t="SetupSkip"></span></button>
+        <span class="grow"></span>
+        <button class="pill pill-ghost" id="setupBack"><span data-t="SetupBack"></span></button>
+        <button class="pill pill-cyan" id="setupNext"><span id="setupNextLabel"></span></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/gsap.min.js"></script>
+  <script src="solar.js"></script>
+  <script src="icons.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

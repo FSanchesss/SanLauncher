@@ -1,0 +1,12 @@
+bin/
+obj/
+dist/
+*.user
+.vs/
+# Your own settings (paths on your PC) never go into the repository.
+sanlauncher.settings.json
+starlet.settings.json
+# Never commit game files.
+*.exe
+!src/**/*.exe
+xbs_*.png

@@ -1,0 +1,18 @@
+<Window x:Class="SanLauncher.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Title="SanLauncher" Width="1320" Height="800" MinWidth="1080" MinHeight="680"
+        WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
+        Background="#FF0F1419" Icon="Assets/sanlauncher.ico">
+    <WindowChrome.WindowChrome>
+        <!-- No caption area: the page drags and resizes the window itself (app.js, .grip) -->
+        <WindowChrome CaptionHeight="0" ResizeBorderThickness="5" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+    <Grid x:Name="Root">
+        <!-- Transparent: where the page is see-through, the frosted glass behind the window shows -->
+        <wv2:WebView2 x:Name="Web" DefaultBackgroundColor="Transparent" />
+        <TextBlock x:Name="NoRuntime" Visibility="Collapsed" Foreground="White" FontSize="16" TextWrapping="Wrap"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="560" TextAlignment="Center" />
+    </Grid>
+</Window>

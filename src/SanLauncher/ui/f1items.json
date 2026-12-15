@@ -1,0 +1,727 @@
+[
+    {
+        "var":  "VICTORY_ADVISOR",
+        "label":  "WHAT LIMITS FPS (F2)",
+        "live":  true,
+        "values":  [
+                       {
+                           "v":  "0",
+                           "l":  "OFF"
+                       },
+                       {
+                           "v":  "1",
+                           "l":  "ON"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_MENU_DLSS",
+        "label":  "DLSS",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "quality",
+                           "l":  "QUALITY"
+                       },
+                       {
+                           "v":  "balanced",
+                           "l":  "BALANCED"
+                       },
+                       {
+                           "v":  "performance",
+                           "l":  "PERFORMANCE"
+                       },
+                       {
+                           "v":  "ultraperformance",
+                           "l":  "ULTRA PERFORMANCE"
+                       },
+                       {
+                           "v":  "dlaa",
+                           "l":  "DLAA (NATIVE)"
+                       },
+                       {
+                           "v":  "off",
+                           "l":  "OFF"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_MENU_FRAMEGEN",
+        "label":  "FRAME GENERATION",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "0",
+                           "l":  "OFF"
+                       },
+                       {
+                           "v":  "2",
+                           "l":  "2X"
+                       },
+                       {
+                           "v":  "3",
+                           "l":  "3X"
+                       },
+                       {
+                           "v":  "4",
+                           "l":  "4X"
+                       },
+                       {
+                           "v":  "5",
+                           "l":  "5X"
+                       },
+                       {
+                           "v":  "6",
+                           "l":  "6X (MOST)"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_MENU_FG_TYPE",
+        "label":  "FRAME GEN TYPE",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "auto",
+                           "l":  "AUTO"
+                       },
+                       {
+                           "v":  "dlss",
+                           "l":  "DLSS"
+                       },
+                       {
+                           "v":  "fsr",
+                           "l":  "FSR 3 (OLDER CARDS)"
+                       },
+                       {
+                           "v":  "fsr4",
+                           "l":  "FSR 4 (EXPERIMENTAL)"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_MOVIE_GATE",
+        "label":  "FRAME GEN PAUSED IN MOVIES",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "",
+                           "l":  "OFF"
+                       },
+                       {
+                           "v":  "1",
+                           "l":  "ON"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_MENU_FPS",
+        "label":  "FRAME RATE CAP",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "1000",
+                           "l":  "NONE"
+                       },
+                       {
+                           "v":  "120",
+                           "l":  "120"
+                       },
+                       {
+                           "v":  "60",
+                           "l":  "60"
+                       },
+                       {
+                           "v":  "30",
+                           "l":  "30 (THE GAME)"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_FPS_LINE",
+        "label":  "FPS AT THE TOP",
+        "live":  true,
+        "values":  [
+                       {
+                           "v":  "1",
+                           "l":  "ON"
+                       },
+                       {
+                           "v":  "0",
+                           "l":  "OFF"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_PANEL",
+        "label":  "STATS PANEL (F3)",
+        "live":  true,
+        "values":  [
+                       {
+                           "v":  "0",
+                           "l":  "OFF"
+                       },
+                       {
+                           "v":  "1",
+                           "l":  "ON"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_FULLSCREEN",
+        "label":  "FULLSCREEN (NO BORDER)",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "",
+                           "l":  "OFF"
+                       },
+                       {
+                           "v":  "1",
+                           "l":  "ON"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_CONTROLS",
+        "label":  "CONTROLS",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "",
+                           "l":  "AUTO"
+                       },
+                       {
+                           "v":  "keyboard",
+                           "l":  "KEYBOARD"
+                       },
+                       {
+                           "v":  "gamepad",
+                           "l":  "GAMEPAD"
+                       },
+                       {
+                           "v":  "dualsense",
+                           "l":  "DUALSENSE (NATIVE)"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_MOUSE_CAPTURE",
+        "label":  "MOUSE CAPTURE",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "",
+                           "l":  "OFF"
+                       },
+                       {
+                           "v":  "1",
+                           "l":  "ON"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_MNK",
+        "label":  "MOUSE AND KEYBOARD",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "",
+                           "l":  "OFF"
+                       },
+                       {
+                           "v":  "1",
+                           "l":  "ON"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_VEHICLE_AUTO_CENTER",
+        "label":  "VEHICLE AUTO-CENTER",
+        "live":  true,
+        "values":  [
+                       {
+                           "v":  "",
+                           "l":  "OFF"
+                       },
+                       {
+                           "v":  "1",
+                           "l":  "ON"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_IME_ENGLISH",
+        "label":  "ENGLISH KEYBOARD",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "",
+                           "l":  "OFF"
+                       },
+                       {
+                           "v":  "1",
+                           "l":  "ON"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_MENU_CONSOLE",
+        "label":  "CONSOLE",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "series-x",
+                           "l":  "SERIES X"
+                       },
+                       {
+                           "v":  "series-s",
+                           "l":  "SERIES S (FASTER)"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_DLSS_PRESET",
+        "label":  "DLSS MODEL",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "",
+                           "l":  "DEFAULT"
+                       },
+                       {
+                           "v":  "auto",
+                           "l":  "AUTO (BY MODE)"
+                       },
+                       {
+                           "v":  "k",
+                           "l":  "K"
+                       },
+                       {
+                           "v":  "j",
+                           "l":  "J"
+                       },
+                       {
+                           "v":  "m",
+                           "l":  "M"
+                       },
+                       {
+                           "v":  "l",
+                           "l":  "L"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_AMBIENT",
+        "label":  "LIGHT ESTIMATE",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "0.8",
+                           "l":  "0.8"
+                       },
+                       {
+                           "v":  "1",
+                           "l":  "1"
+                       },
+                       {
+                           "v":  "0.5",
+                           "l":  "0.5"
+                       },
+                       {
+                           "v":  "",
+                           "l":  "OFF"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_SHADOW_LIFT",
+        "label":  "GRAY SHADOW LIFT",
+        "live":  true,
+        "values":  [
+                       {
+                           "v":  "0",
+                           "l":  "0% (OFF)"
+                       },
+                       {
+                           "v":  "0.03",
+                           "l":  "10%"
+                       },
+                       {
+                           "v":  "0.06",
+                           "l":  "20%"
+                       },
+                       {
+                           "v":  "0.09",
+                           "l":  "30%"
+                       },
+                       {
+                           "v":  "0.12",
+                           "l":  "40%"
+                       },
+                       {
+                           "v":  "0.15",
+                           "l":  "50%"
+                       },
+                       {
+                           "v":  "0.18",
+                           "l":  "60%"
+                       },
+                       {
+                           "v":  "0.21",
+                           "l":  "70%"
+                       },
+                       {
+                           "v":  "0.24",
+                           "l":  "80%"
+                       },
+                       {
+                           "v":  "0.27",
+                           "l":  "90%"
+                       },
+                       {
+                           "v":  "0.3",
+                           "l":  "100% (MAX)"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_PROBE_NEUTRAL",
+        "label":  "NEUTRAL PROBE LIGHT",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "0.3",
+                           "l":  "ON"
+                       },
+                       {
+                           "v":  "0",
+                           "l":  "OFF"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_AMBIENT_SPECULAR",
+        "label":  "REFLECTION ESTIMATE",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "1",
+                           "l":  "ON"
+                       },
+                       {
+                           "v":  "",
+                           "l":  "OFF"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_AMBIENT_AIR",
+        "label":  "FOG CAP",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "1",
+                           "l":  "1"
+                       },
+                       {
+                           "v":  "1.5",
+                           "l":  "1.5"
+                       },
+                       {
+                           "v":  "2",
+                           "l":  "2"
+                       },
+                       {
+                           "v":  "",
+                           "l":  "NONE"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_BVH_BUILDER",
+        "label":  "RAY TRACING",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "",
+                           "l":  "OFF"
+                       },
+                       {
+                           "v":  "1",
+                           "l":  "ON"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_WATER_LIGHT",
+        "label":  "WATER LIGHT",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "",
+                           "l":  "ON"
+                       },
+                       {
+                           "v":  "0",
+                           "l":  "OFF"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_LEAVE_OUT",
+        "label":  "FACE RELOCATION AND HEAT HAZE",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "02384a60fda6f2d0,731a39171b568298",
+                           "l":  "LEFT OUT"
+                       },
+                       {
+                           "v":  "",
+                           "l":  "RUN (SLOWER, SMEARS)"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_EARLY_DEPTH",
+        "label":  "EARLY DEPTH TEST",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "1",
+                           "l":  "ON"
+                       },
+                       {
+                           "v":  "",
+                           "l":  "OFF"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_WC_NO_BACK",
+        "label":  "SKIP BIG COPY-BACKS",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "1",
+                           "l":  "ON"
+                       },
+                       {
+                           "v":  "",
+                           "l":  "OFF"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_SOFT_VIEWS",
+        "label":  "SOFT VIEWS (NO CUT FREEZES)",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "copies",
+                           "l":  "ON"
+                       },
+                       {
+                           "v":  "",
+                           "l":  "OFF"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_TEXTURE_NO_WAIT",
+        "label":  "TEXTURE NO WAIT",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "1",
+                           "l":  "ON"
+                       },
+                       {
+                           "v":  "",
+                           "l":  "OFF"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_PAINTED_EVERY",
+        "label":  "REPAINTED TEXTURES",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "",
+                           "l":  "OFF"
+                       },
+                       {
+                           "v":  "1",
+                           "l":  "EVERY FRAME"
+                       },
+                       {
+                           "v":  "4",
+                           "l":  "EVERY 4 FRAMES"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_RELAY",
+        "label":  "RELAY (SPEED, TRIANGLES)",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "2",
+                           "l":  "2"
+                       },
+                       {
+                           "v":  "1",
+                           "l":  "1"
+                       },
+                       {
+                           "v":  "0",
+                           "l":  "0 OFF"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_CARD_STEPS",
+        "label":  "CARD STEPS",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "2",
+                           "l":  "2"
+                       },
+                       {
+                           "v":  "1",
+                           "l":  "1"
+                       },
+                       {
+                           "v":  "0",
+                           "l":  "0 OFF"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_PLACED_FILLS",
+        "label":  "CONSTANTS AFTER PLACED COPIES",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "",
+                           "l":  "OFF"
+                       },
+                       {
+                           "v":  "1",
+                           "l":  "ON"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_NARROW_BARRIERS",
+        "label":  "NARROW GPU BARRIERS",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "",
+                           "l":  "OFF"
+                       },
+                       {
+                           "v":  "1",
+                           "l":  "ON"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_INDIRECT_BATCH",
+        "label":  "INDIRECT BATCH",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "2",
+                           "l":  "2"
+                       },
+                       {
+                           "v":  "1",
+                           "l":  "1"
+                       },
+                       {
+                           "v":  "0",
+                           "l":  "0 OFF"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_CARD_BUFFERS_MIN_KB",
+        "label":  "CARD COMPARES FROM (KB)",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "64",
+                           "l":  "64"
+                       },
+                       {
+                           "v":  "1024",
+                           "l":  "1024"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_PORT_CONSTANTS",
+        "label":  "CONSTANTS HEAP IN PLACE",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "",
+                           "l":  "OFF"
+                       },
+                       {
+                           "v":  "1",
+                           "l":  "ON"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_THIN",
+        "label":  "THIN LISTS",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "1",
+                           "l":  "ON"
+                       },
+                       {
+                           "v":  "",
+                           "l":  "OFF"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_JOIN_PARTS",
+        "label":  "JOIN PARTS",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "8",
+                           "l":  "8"
+                       },
+                       {
+                           "v":  "",
+                           "l":  "1 (OFF)"
+                       }
+                   ]
+    },
+    {
+        "var":  "VICTORY_ASYNC_SUBMIT",
+        "label":  "ASYNC SUBMIT (FRAME GEN WITHOUT THIN)",
+        "live":  false,
+        "values":  [
+                       {
+                           "v":  "",
+                           "l":  "OFF"
+                       },
+                       {
+                           "v":  "1",
+                           "l":  "ON"
+                       }
+                   ]
+    }
+]
