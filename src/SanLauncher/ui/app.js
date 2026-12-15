@@ -397,6 +397,7 @@ async function play(preload = false) {
 $('#playBtn').addEventListener('click', () => play());
 $('#shaderBtn').addEventListener('click', () => play(true));
 $('#setupBtn').addEventListener('click', () => go('settings'));
+handlers['play.progress'] = ({ text }) => { $('#playLabel').textContent = text; };
 handlers['game.start'] = () => {
   $('#playLabel').textContent = t('HPlaying'); $('#gameState').textContent = t('HPlaying'); $('#shaderBtn').hidden = true;
 };

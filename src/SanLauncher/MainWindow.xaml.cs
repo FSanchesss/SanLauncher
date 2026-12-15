@@ -273,7 +273,10 @@ public partial class MainWindow : Window
                 return Profiles();
             }
 
-            case "play": Play(); return null;
+            case "play":
+                await GameRunner.PrepareAsync(_s, (text) => Dispatcher.Invoke(() => Push("play.progress", new { text })), _life.Token);
+                Play();
+                return null;
 
             case "saves.list": return SaveList();
             case "saves.backup": return SaveStore.Backup(_s, "manual");
@@ -489,6 +492,7 @@ public partial class MainWindow : Window
                 if (name == "preload")
                 {
                     // Preload with the selected installation's settings, then the game starts.
+                    await GameRunner.PrepareAsync(_s, (text) => Dispatcher.Invoke(() => Push("play.progress", new { text })), _life.Token);
                     Play(preload: true);
                     return null;
                 }

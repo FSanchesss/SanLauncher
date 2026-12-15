@@ -106,20 +106,19 @@ public static class GameRunner
     }
 
     /// <summary>
-    /// larp loads the Agility SDK runtime (1.620) from D3D12\ beside larp.exe and makes no device
-    /// without it; a source build has none, so it is copied from a VIctory build that has it.
+    /// Before a larp/VODKA start: the Agility SDK 1.620 runtime it loads from D3D12\ beside its
+    /// executable (a source build or release zip has none), copied or downloaded by <see cref="Agility"/>.
     /// </summary>
+    public static Task PrepareAsync(Settings s, Action<string> progress, CancellationToken ct)
+    {
+        if (!KindOf(s).IsLarp || string.IsNullOrWhiteSpace(s.VictoryExe) || !File.Exists(s.VictoryExe)) return Task.CompletedTask;
+        var others = s.RuntimeExes.Values.Concat(Runtime.Kinds.Select(k => k.BuiltExe));
+        return Agility.EnsureAsync(s.VictoryExe, others, progress, ct);
+    }
+
     static void EnsureAgility(Settings s)
     {
-        var dir = Path.Combine(Path.GetDirectoryName(s.VictoryExe)!, "D3D12");
-        if (File.Exists(Path.Combine(dir, "D3D12Core.dll"))) return;
-        var from = s.RuntimeExes.Values.Concat(Runtime.Kinds.Select(k => k.BuiltExe))
-            .Where(e => !string.IsNullOrWhiteSpace(e) && File.Exists(e))
-            .Select(e => Path.Combine(Path.GetDirectoryName(e)!, "D3D12"))
-            .FirstOrDefault(d => File.Exists(Path.Combine(d, "D3D12Core.dll")));
-        if (from == null) throw new InvalidOperationException(L.T("LarpNoAgility"));
-        Directory.CreateDirectory(dir);
-        foreach (var f in Directory.GetFiles(from, "*.dll")) File.Copy(f, Path.Combine(dir, Path.GetFileName(f)), true);
+        if (!Agility.Ready(Agility.Dir(s.VictoryExe))) throw new InvalidOperationException(L.T("LarpNoAgility"));
     }
 
     /// <summary>
