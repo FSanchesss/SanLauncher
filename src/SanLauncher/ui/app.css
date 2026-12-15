@@ -322,7 +322,8 @@ body.pad .glyph { display: inline-grid; place-items: center; width: 20px; height
 .lrow { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--edge); }
 .lrow .grow { min-width: 0; }
 .lrow .lt { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
-.lrow .lt span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lrow .lt { flex-wrap: wrap; row-gap: 5px; }
+.lrow .lt span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1 0 100%; }
 .lrow .ls { display: block; font-size: 12px; color: var(--dim); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lrow .lnum { width: 104px; text-align: right; flex: none; }
 .lrow .lnum b { display: block; font-size: 15px; font-weight: 700; }

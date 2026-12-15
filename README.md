@@ -6,7 +6,7 @@
 
 <p align="center"><a href="#english">English</a> · <a href="#português">Português</a></p>
 
-<p align="center"><img src="docs/setup.jpg" width="760" alt="First-start setup"></p>
+<p align="center"><img src="docs/home.jpg" width="760" alt="SanLauncher home"></p>
 
 > **No game files, art or code from the game are included.** You need your own legally obtained
 > copy. SanLauncher is not affiliated with or endorsed by Rockstar Games, Take-Two, Microsoft or NVIDIA.
@@ -72,6 +72,8 @@ Para levar o SanLauncher num pendrive (modo portátil), crie um `sanlauncher.set
 - O save do Xbox usa só chamadas de leitura, e os tokens ficam **só na memória**.
 
 <p align="center"><img src="docs/installations.jpg" width="760" alt="Installations"></p>
+<p align="center"><img src="docs/find-more.jpg" width="760" alt="Finding more builds, or adding one by its GitHub link"></p>
+<p align="center"><img src="docs/setup.jpg" width="760" alt="First-start setup"></p>
 <p align="center"><img src="docs/setup-build.jpg" width="760" alt="Picking a build"></p>
 
 ---
