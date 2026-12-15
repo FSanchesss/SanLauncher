@@ -935,30 +935,30 @@ function renderUpdate() {
 $('#updChip').addEventListener('click', (e) => runUpdate(e.currentTarget));
 
 // SanLauncher's own updates, from its GitHub releases.
-const self = { info: null, busy: false, told: false };
+const selfUpd = { info: null, busy: false, told: false };
 async function checkSelf() {
   try {
-    self.info = await call('self.check');
+    selfUpd.info = await call('selfUpd.check');
     const chip = $('#selfChip');
-    if (self.info.available) {
-      $('#selfChipText').textContent = tf('SelfChip', self.info.next);
+    if (selfUpd.info.available) {
+      $('#selfChipText').textContent = tf('SelfChip', selfUpd.info.next);
       if (chip.hidden) { chip.hidden = false; gsap.fromTo(chip, { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: .4, ease: 'power3.out' }); }
-      if (!self.told) { self.told = true; toast(tf('SelfToast', self.info.next)); }
+      if (!selfUpd.told) { selfUpd.told = true; toast(tf('SelfToast', selfUpd.info.next)); }
     } else chip.hidden = true;
   } catch { }
 }
 $('#selfChip').addEventListener('click', async (e) => {
-  if (self.busy || !self.info?.available) return;
-  if (!await confirmBox(t('SelfTitle'), tf('SelfConfirm', self.info.next, self.info.version))) return;
-  self.busy = true;
+  if (selfUpd.busy || !selfUpd.info?.available) return;
+  if (!await confirmBox(t('SelfTitle'), tf('SelfConfirm', selfUpd.info.next, selfUpd.info.version))) return;
+  selfUpd.busy = true;
   const btn = e.currentTarget;
   await run(btn, async () => {
-    try { await call('self.update'); $('#selfChipText').textContent = t('SelfRestart'); }
-    catch (err) { toast(err.message, true); $('#selfChipText').textContent = tf('SelfChip', self.info.next); }
+    try { await call('selfUpd.update'); $('#selfChipText').textContent = t('SelfRestart'); }
+    catch (err) { toast(err.message, true); $('#selfChipText').textContent = tf('SelfChip', selfUpd.info.next); }
   });
-  self.busy = false;
+  selfUpd.busy = false;
 });
-handlers['self.progress'] = (p) => { $('#selfChipText').textContent = tf('SelfDownloading', p); };
+handlers['selfUpd.progress'] = (p) => { $('#selfChipText').textContent = tf('SelfDownloading', p); };
 
 async function checkUpdates(manual = false) {
   try {
