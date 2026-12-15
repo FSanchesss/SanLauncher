@@ -351,14 +351,14 @@ public partial class MainWindow : Window
             case "self.check":
             {
                 var r = await SelfUpdate.CheckAsync(_life.Token);
-                _selfRelease = r;
                 return r == null ? new { available = false, version = SelfUpdate.Current.ToString(3), next = "" }
                     : new { available = true, version = SelfUpdate.Current.ToString(3), next = r.Version.ToString(3) };
             }
             case "self.update":
             {
                 if (GameRunner.IsRunning()) throw new InvalidOperationException(L.T("SelfGameOpen"));
-                var r = _selfRelease ?? await SelfUpdate.CheckAsync(_life.Token) ?? throw new InvalidOperationException(L.T("SelfNone"));
+                // Read the release again: its file may have been replaced since the check.
+                var r = await SelfUpdate.CheckAsync(_life.Token) ?? throw new InvalidOperationException(L.T("SelfNone"));
                 string exe;
                 try { exe = await SelfUpdate.InstallAsync(r, new Progress<int>(p => Push("self.progress", p)), _life.Token); }
                 catch (UnauthorizedAccessException) { OpenUrl(r.Page); throw new InvalidOperationException(L.T("SelfNoWrite")); }
@@ -584,8 +584,6 @@ public partial class MainWindow : Window
                 break;
         }
     }
-
-    SelfUpdate.Release? _selfRelease;
 
     static void OpenUrl(string url)
     {
