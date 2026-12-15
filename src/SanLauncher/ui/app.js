@@ -934,6 +934,32 @@ function renderUpdate() {
 }
 $('#updChip').addEventListener('click', (e) => runUpdate(e.currentTarget));
 
+// SanLauncher's own updates, from its GitHub releases.
+const self = { info: null, busy: false, told: false };
+async function checkSelf() {
+  try {
+    self.info = await call('self.check');
+    const chip = $('#selfChip');
+    if (self.info.available) {
+      $('#selfChipText').textContent = tf('SelfChip', self.info.next);
+      if (chip.hidden) { chip.hidden = false; gsap.fromTo(chip, { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: .4, ease: 'power3.out' }); }
+      if (!self.told) { self.told = true; toast(tf('SelfToast', self.info.next)); }
+    } else chip.hidden = true;
+  } catch { }
+}
+$('#selfChip').addEventListener('click', async (e) => {
+  if (self.busy || !self.info?.available) return;
+  if (!await confirmBox(t('SelfTitle'), tf('SelfConfirm', self.info.next, self.info.version))) return;
+  self.busy = true;
+  const btn = e.currentTarget;
+  await run(btn, async () => {
+    try { await call('self.update'); $('#selfChipText').textContent = t('SelfRestart'); }
+    catch (err) { toast(err.message, true); $('#selfChipText').textContent = tf('SelfChip', self.info.next); }
+  });
+  self.busy = false;
+});
+handlers['self.progress'] = (p) => { $('#selfChipText').textContent = tf('SelfDownloading', p); };
+
 async function checkUpdates(manual = false) {
   try {
     upd.info = await call('update.check');
@@ -1547,6 +1573,8 @@ async function boot() {
     .from('.homegrid > *', { y: 26, opacity: 0, duration: .6, stagger: .08, clearProps: 'transform,opacity' }, '-=.45');
   requestAnimationFrame(pollPad);
   setTimeout(checkUpdates, 2500);
+  setTimeout(checkSelf, 4000);
+  setInterval(checkSelf, 6 * 60 * 60 * 1000);
   setInterval(checkUpdates, 30 * 60 * 1000);
 
   const params = new URLSearchParams(location.search);

@@ -8,6 +8,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         DispatcherUnhandledException += OnError;
+        Core.SelfUpdate.AfterStart(e.Args);
         base.OnStartup(e);
     }
 

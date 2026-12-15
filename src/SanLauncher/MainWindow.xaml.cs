@@ -348,6 +348,24 @@ public partial class MainWindow : Window
                 if (File.Exists(f)) File.Move(f, Path.Combine(Paths.BackupDir, $"victory-settings-{DateTime.Now:yyyyMMdd-HHmmss}.txt"));
                 return null;
             }
+            case "self.check":
+            {
+                var r = await SelfUpdate.CheckAsync(_life.Token);
+                _selfRelease = r;
+                return r == null ? new { available = false, version = SelfUpdate.Current.ToString(3), next = "" }
+                    : new { available = true, version = SelfUpdate.Current.ToString(3), next = r.Version.ToString(3) };
+            }
+            case "self.update":
+            {
+                if (GameRunner.IsRunning()) throw new InvalidOperationException(L.T("SelfGameOpen"));
+                var r = _selfRelease ?? await SelfUpdate.CheckAsync(_life.Token) ?? throw new InvalidOperationException(L.T("SelfNone"));
+                string exe;
+                try { exe = await SelfUpdate.InstallAsync(r, new Progress<int>(p => Push("self.progress", p)), _life.Token); }
+                catch (UnauthorizedAccessException) { OpenUrl(r.Page); throw new InvalidOperationException(L.T("SelfNoWrite")); }
+                SelfUpdate.Restart(exe);
+                _ = Dispatcher.BeginInvoke(() => Application.Current.Shutdown());
+                return new { ok = true };
+            }
             case "update.check":
             {
                 var c = Updates.Find(_s.VictoryExe);
@@ -566,6 +584,8 @@ public partial class MainWindow : Window
                 break;
         }
     }
+
+    SelfUpdate.Release? _selfRelease;
 
     static void OpenUrl(string url)
     {
