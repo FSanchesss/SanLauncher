@@ -330,6 +330,14 @@
                 <b class="big" data-t="ModExplore"></b>
                 <span class="grow"></span>
                 <label class="search"><i data-icon="s-magnifier"></i><input id="modSearch" data-ph="ModSearch"></label>
+                <div class="modadd">
+                  <button class="pill pill-cyan" id="modAddBtn" aria-expanded="false"><i data-icon="s-add-circle"></i><span data-t="ModAddLink"></span></button>
+                  <div class="modpop" id="modPop" hidden>
+                    <b data-t="ModLinkTitle"></b>
+                    <div class="pathrow"><input id="modLink" spellcheck="false" data-ph="ModLinkPh"><button class="pill pill-cyan" id="modLinkGo"><i data-icon="s-download-minimalistic"></i><span id="modLinkLabel" data-t="ModLinkGo"></span></button></div>
+                    <p class="hint" data-t="ModLinkHint"></p>
+                  </div>
+                </div>
               </div>
               <div class="chips small-chips" id="modFilter"></div>
               <div class="mgrid scroll" id="modList"></div>

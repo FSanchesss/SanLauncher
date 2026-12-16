@@ -321,6 +321,14 @@ public partial class MainWindow : Window
                 await ModStore.InstallAsync(_s, repo, (string?)a["name"] ?? repo, (text) => Dispatcher.Invoke(() => Push("mods.progress", new { repo, text })), _life.Token);
                 return ModStore.State(_s);
             }
+            case "mods.link":
+            {
+                // A mod that is not in the catalogue: its GitHub link (or "owner/repo"), installed like one that is.
+                var repo = CustomRuntimes.ParseRepo((string?)a["url"] ?? "") ?? throw new InvalidOperationException(L.T("ModLinkBad"));
+                var name = repo.Split('/')[1];
+                await ModStore.InstallAsync(_s, repo, name, (text) => Dispatcher.Invoke(() => Push("mods.progress", new { repo = "link", text })), _life.Token);
+                return new { name, state = ModStore.State(_s) };
+            }
             case "mods.toggle":
                 ModStore.SetEnabled(_s, (string?)a["repo"] ?? "", (bool?)a["on"] ?? true);
                 return ModStore.State(_s);

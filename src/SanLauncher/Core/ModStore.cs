@@ -1,5 +1,6 @@
 using System.IO;
 using System.IO.Compression;
+using System.Runtime.InteropServices;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -13,10 +14,16 @@ namespace SanLauncher.Core;
 /// copied into the folder the runtime in use loads mods from (VIctory: %LOCALAPPDATA%\victory\mods;
 /// larp and VODKA: Settings.Home\mods\active, passed as LARP_MODS_DIR). Only files this class placed
 /// are ever taken out of that folder again (mods\placed.json), so a person's own mods there stay.
+/// Mods for VISE (letilav0/VISE, the script extender: .luau scripts and plugins\*.asi) go beside the
+/// runtime's exe instead, where VISE loads them from; VISE itself is installed there too when one needs it.
 /// </summary>
 static class ModStore
 {
-    const long MaxBytes = 200L << 20;
+    const long MaxBytes = 1L << 30;
+    /// <summary>VISE, the script extender the .luau mods run on.</summary>
+    public const string ViseRepo = "letilav0/VISE";
+    // Release files that are an update for an install already there, not the mod itself.
+    static readonly Regex Partial = new(@"hotfix|patch|update|upgrade", RegexOptions.IgnoreCase);
     static readonly Regex Valid = new(@"^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$");
     // Release files that are never the mod for Windows: other systems, sources, symbols, checksums.
     static readonly Regex NotForUs = new(@"linux|macos|osx|aarch64|arm64|sdk|server|source|src\b|\.pdb$|sha256|\.txt$|\.md$|\.tar|\.gz$|\.7z$|\.rar$|\.exe$|\.luau?$", RegexOptions.IgnoreCase);
@@ -50,6 +57,10 @@ static class ModStore
         public DateTime Installed { get; set; }
         /// <summary>The co-op mod (Menyoo DX12): kept in Coop's own folder, loaded only by "Jogar co-op".</summary>
         public bool Coop { get; set; }
+        /// <summary>Where it goes: "" the runtime's mods folder; "vise" a VISE mod (plugins\, scripts\ beside
+        /// the exe); "vise-core" VISE itself, beside the exe.</summary>
+        public string Layout { get; set; } = "";
+        public bool Vise => Layout.StartsWith("vise");
     }
 
     sealed class Placed
@@ -89,13 +100,16 @@ static class ModStore
         File.WriteAllText(ListFile, JsonSerializer.Serialize(mods, Json));
     }
 
+    /// <summary>The folder VISE and its mods go in: the runtime's own, beside its exe.</summary>
+    static string? ViseDir(Settings s) => Paths.VictoryOk(s.VictoryExe) ? Path.GetDirectoryName(Path.GetFullPath(s.VictoryExe)) : null;
+
     /// <summary>Whether any installed mod is on: larp and VODKA load their mods folder only then.</summary>
-    public static bool AnyOn(Settings s) => s.ModsOn && List().Any(m => m.Enabled && !m.Coop);
+    public static bool AnyOn(Settings s) => s.ModsOn && List().Any(m => m.Enabled && !m.Coop && !m.Vise);
 
     /// <summary>For the page: each installed mod's state, by repository.</summary>
     public static object State(Settings s) => new
     {
-        mods = List().Where(m => !m.Coop || Core.Coop.Installed).OrderBy(m => m.Installed).Select(m => new { repo = m.Repo, name = m.Name, tag = m.Tag, on = m.Enabled, coop = m.Coop }),
+        mods = List().Where(m => !m.Coop || Core.Coop.Installed).OrderBy(m => m.Installed).Select(m => new { repo = m.Repo, name = m.Name, tag = m.Tag, on = m.Enabled, coop = m.Coop, vise = m.Vise }),
         family = Family(s),
         master = s.ModsOn,
     };
@@ -115,47 +129,81 @@ static class ModStore
                 else await Core.Coop.InstallReleaseAsync(s, progress, ct);
                 return;
             }
-            var family = Family(s);
-            progress(L.T("ModFinding"));
-            var (tag, asset, url) = await PickAsync(repo, family, ct)
-                ?? throw new InvalidOperationException(L.T("ModNoRelease"));
-
-            var lib = Lib(repo);
-            var tmp = lib + ".new";
-            if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
-            Directory.CreateDirectory(tmp);
-            var file = Path.Combine(tmp, Path.GetFileName(asset));
-            progress(L.T("ModDownloading"));
-            await DownloadAsync(url, file, ct);
-
-            var content = Path.Combine(tmp, "content");
-            Directory.CreateDirectory(content);
-            if (asset.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            var mod = await InstallOneAsync(s, repo, name, progress, ct);
+            // A VISE mod needs VISE: installed with it, unless it is there already (the person's own too).
+            if (mod.Layout == "vise" && !HasVise(s))
             {
-                progress(L.T("ModExtracting"));
-                ExtractSafely(file, content);
-                File.Delete(file);
+                progress(L.T("ModVise"));
+                await InstallOneAsync(s, ViseRepo, "VISE", progress, ct);
             }
-            else File.Move(file, Path.Combine(content, Path.GetFileName(asset)));
-
-            var payload = PickPayload(content, family)
-                ?? throw new InvalidOperationException(L.T("ModNoBinary"));
-
-            if (Directory.Exists(lib)) Directory.Delete(lib, true);
-            Directory.Move(tmp, lib);
-
-            var mods = List();
-            mods.RemoveAll(m => m.Repo.Equals(repo, StringComparison.OrdinalIgnoreCase));
-            mods.Add(new Mod
-            {
-                Repo = repo, Name = name, Tag = tag, Asset = asset, Family = family, Enabled = true, Installed = DateTime.Now,
-                Payload = Path.GetRelativePath(lib, Path.Combine(lib, "content", Path.GetRelativePath(content, payload))),
-            });
-            Save(mods);
+            else if (mod.Layout == "vise") EnableVise();
             Sync(s);
-            Log.Write($"mod {repo} {tag} installed ({asset}, {family})");
         }
         finally { Gate.Release(); }
+    }
+
+    /// <summary>Whether VISE is installed here and on, or beside the exe by the person's own hand.</summary>
+    static bool HasVise(Settings s)
+    {
+        if (List().Any(m => m.Layout == "vise-core")) return true;
+        var dir = ViseDir(s);
+        return dir != null && File.Exists(Path.Combine(dir, "vise_core.dll")) && !PlacedNow().Files.Contains(Path.Combine(dir, "vise_core.dll"), StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>A VISE mod switched on turns VISE on with it.</summary>
+    static void EnableVise()
+    {
+        var mods = List();
+        var v = mods.FirstOrDefault(m => m.Layout == "vise-core");
+        if (v == null || v.Enabled) return;
+        v.Enabled = true;
+        Save(mods);
+    }
+
+    static async Task<Mod> InstallOneAsync(Settings s, string repo, string name, Action<string> progress, CancellationToken ct)
+    {
+        var family = Family(s);
+        progress(L.T("ModFinding"));
+        var (tag, asset, url) = await PickAsync(repo, family, ct)
+            ?? throw new InvalidOperationException(L.T("ModNoRelease"));
+
+        var lib = Lib(repo);
+        var tmp = lib + ".new";
+        if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
+        Directory.CreateDirectory(tmp);
+        var file = Path.Combine(tmp, Path.GetFileName(asset));
+        progress(L.T("ModDownloading"));
+        await DownloadAsync(url, file, ct, (pct) => progress($"{L.T("ModDownloading")} {pct}%"));
+
+        var content = Path.Combine(tmp, "content");
+        Directory.CreateDirectory(content);
+        if (asset.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+        {
+            progress(L.T("ModExtracting"));
+            ExtractSafely(file, content);
+            File.Delete(file);
+        }
+        else File.Move(file, Path.Combine(content, Path.GetFileName(asset)));
+
+        var (payload, layout) = repo.Equals(ViseRepo, StringComparison.OrdinalIgnoreCase)
+            ? (ViseCore(content), "vise-core")
+            : ViseRoot(content) is { } vr ? (vr, "vise") : (PickPayload(content, family), "");
+        if (payload == null) throw new InvalidOperationException(L.T("ModNoBinary"));
+
+        if (Directory.Exists(lib)) Directory.Delete(lib, true);
+        Directory.Move(tmp, lib);
+
+        var mods = List();
+        mods.RemoveAll(m => m.Repo.Equals(repo, StringComparison.OrdinalIgnoreCase));
+        var mod = new Mod
+        {
+            Repo = repo, Name = name, Tag = tag, Asset = asset, Family = family, Enabled = true, Installed = DateTime.Now, Layout = layout,
+            Payload = Path.GetRelativePath(lib, Path.Combine(lib, "content", Path.GetRelativePath(content, payload))),
+        };
+        mods.Add(mod);
+        Save(mods);
+        Log.Write($"mod {repo} {tag} installed ({asset}, {(layout == "" ? family : layout)})");
+        return mod;
     }
 
     public static void SetEnabled(Settings s, string repo, bool on)
@@ -166,6 +214,7 @@ static class ModStore
         if (m.Coop) return; // the co-op mod is on only in "Jogar co-op"
         m.Enabled = on;
         Save(mods);
+        if (on && m.Layout == "vise") EnableVise();
         Sync(s);
     }
 
@@ -181,60 +230,172 @@ static class ModStore
         Log.Write($"mod {repo} removed");
     }
 
+    static Placed PlacedNow()
+    {
+        try { return File.Exists(PlacedFile) ? JsonSerializer.Deserialize<Placed>(File.ReadAllText(PlacedFile)) ?? new() : new(); }
+        catch { return new(); }
+    }
+
     /// <summary>
-    /// Makes the mods folder of the runtime in use hold exactly the mods that are on: what was placed
-    /// before is taken out (wherever it went), then each mod on is copied in. Run before every start too,
-    /// since the runtime can have changed. A file that is already there and was not placed here (the
-    /// person's own) is left as it is.
+    /// Makes the mods folder of the runtime in use hold exactly the mods that are on, and the folder beside
+    /// its exe exactly the VISE files that are on: what was placed before and is no longer wanted is taken
+    /// out (wherever it went), what is missing or changed is put in. Run before every start too, since the
+    /// runtime can have changed. A file that is already there and was not placed here (the person's own)
+    /// is left as it is, and so is a settings file once it is there (VISE and its mods keep theirs).
     /// </summary>
     public static void Sync(Settings s)
     {
-        Placed old;
-        try { old = File.Exists(PlacedFile) ? JsonSerializer.Deserialize<Placed>(File.ReadAllText(PlacedFile)) ?? new() : new(); }
-        catch { old = new(); }
-        foreach (var f in old.Files) try { if (File.Exists(f)) File.Delete(f); } catch (Exception ex) { Log.Write("mod sync: " + ex.Message); }
-        foreach (var d in old.Dirs.OrderByDescending(d => d.Length))
-            try { if (Directory.Exists(d) && !Directory.EnumerateFileSystemEntries(d).Any()) Directory.Delete(d); } catch { }
-
+        var old = PlacedNow();
+        var oldFiles = new HashSet<string>(old.Files, StringComparer.OrdinalIgnoreCase);
         var dir = ActiveDir(s);
         var family = Family(s);
-        var now = new Placed { Dir = dir };
+        var vise = ViseDir(s);
         var on = s.ModsOn ? List().Where(m => m.Enabled && !m.Coop).ToList() : new();
-        if (on.Count > 0 && !Directory.Exists(dir)) { Directory.CreateDirectory(dir); now.Dirs.Add(dir); }
+
+        // What each mod on puts where: (source, destination, the folder it goes under, a settings file).
+        var want = new Dictionary<string, (string src, string root)>(StringComparer.OrdinalIgnoreCase);
+        var keep = new List<(string src, string dst, string root)>();
+        void Add(string src, string dst, string root, bool settings)
+        {
+            if (settings) { keep.Add((src, dst, root)); return; }
+            // Someone's own file of that name: theirs stays.
+            if (File.Exists(dst) && !oldFiles.Contains(dst) && !want.ContainsKey(dst)) return;
+            want[dst] = (src, root);
+        }
         foreach (var m in on)
         {
+            if (m.Vise)
+            {
+                if (vise == null) continue;
+                var src = Path.GetFullPath(Path.Combine(Lib(m.Repo), m.Payload));
+                if (!Directory.Exists(src)) continue;
+                foreach (var (f, rel) in ViseFiles(src, m.Layout))
+                    Add(f, Path.Combine(vise, rel), vise, IsSettings(rel));
+                continue;
+            }
             // The folder for the runtime in use: a release laid out for several (for-VODKA, for-Darner)
             // serves both, so changing runtime needs no new download.
             var content = Path.Combine(Lib(m.Repo), "content");
-            var src = (Directory.Exists(content) ? PickPayload(content, family) : null) ?? Path.GetFullPath(Path.Combine(Lib(m.Repo), m.Payload));
-            if (!Directory.Exists(src)) continue;
+            var from = (Directory.Exists(content) ? PickPayload(content, family) : null) ?? Path.GetFullPath(Path.Combine(Lib(m.Repo), m.Payload));
+            if (!Directory.Exists(from)) continue;
             // VIctory loads only .dll files: an .asi (a DLL by another name) goes in as .dll, unless the
             // mod brings its own script hook (ViceHook), which loads the .asi files beside it itself.
-            var hosted = family == "victory" && File.Exists(Path.Combine(src, "ViceHook.dll"));
-            foreach (var f in Directory.EnumerateFiles(src, "*", SearchOption.AllDirectories))
+            var hosted = family == "victory" && File.Exists(Path.Combine(from, "ViceHook.dll"));
+            foreach (var f in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
             {
-                var rel = Path.GetRelativePath(src, f);
+                var rel = Path.GetRelativePath(from, f);
                 var top = !rel.Contains(Path.DirectorySeparatorChar);
                 // Sources and docs stay in the library; a Windows proxy DLL is never loaded as a mod.
                 if (!top && SkipDir.IsMatch(Path.GetDirectoryName(rel)!)) continue;
                 if (top && rel.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) && Proxies.Contains(Path.GetFileNameWithoutExtension(rel))) continue;
                 if (top && family == "victory" && !hosted && rel.EndsWith(".asi", StringComparison.OrdinalIgnoreCase))
                     rel = Path.ChangeExtension(rel, ".dll");
-                var dst = Path.Combine(dir, rel);
-                if (File.Exists(dst) && !old.Files.Contains(dst, StringComparer.OrdinalIgnoreCase) && !now.Files.Contains(dst, StringComparer.OrdinalIgnoreCase))
-                    continue;
-                var parent = Path.GetDirectoryName(dst)!;
-                if (!Directory.Exists(parent))
-                {
-                    for (var p = parent; p.Length > dir.Length && !Directory.Exists(p); p = Path.GetDirectoryName(p)!) now.Dirs.Add(p);
-                    Directory.CreateDirectory(parent);
-                }
-                File.Copy(f, dst, true);
-                if (!now.Files.Contains(dst, StringComparer.OrdinalIgnoreCase)) now.Files.Add(dst);
+                Add(f, Path.Combine(dir, rel), dir, false);
             }
         }
+
+        foreach (var f in old.Files.Where(f => !want.ContainsKey(f)))
+            try { if (File.Exists(f)) File.Delete(f); } catch (Exception ex) { Log.Write("mod sync: " + ex.Message); }
+        foreach (var d in old.Dirs.OrderByDescending(d => d.Length))
+            try { if (Directory.Exists(d) && !Directory.EnumerateFileSystemEntries(d).Any()) Directory.Delete(d); } catch { }
+
+        var now = new Placed { Dir = dir };
+        var dirs = new HashSet<string>(old.Dirs.Where(Directory.Exists), StringComparer.OrdinalIgnoreCase);
+        void Parent(string dst, string root)
+        {
+            var parent = Path.GetDirectoryName(dst)!;
+            if (Directory.Exists(parent)) return;
+            if (!Directory.Exists(root)) dirs.Add(root);
+            for (var p = parent; p.Length > root.Length && !Directory.Exists(p); p = Path.GetDirectoryName(p)!) dirs.Add(p);
+            Directory.CreateDirectory(parent);
+        }
+        foreach (var (dst, (src, root)) in want)
+        {
+            try
+            {
+                if (!Same(src, dst))
+                {
+                    Parent(dst, root);
+                    // Never written over: a hard link would carry the change into the library's copy.
+                    if (File.Exists(dst)) File.Delete(dst);
+                    if (!CreateHardLink(dst, src, IntPtr.Zero)) File.Copy(src, dst);
+                }
+                now.Files.Add(dst);
+            }
+            catch (Exception ex) { Log.Write($"mod sync: {dst}: {ex.Message}"); if (File.Exists(dst)) now.Files.Add(dst); }
+        }
+        foreach (var (src, dst, root) in keep)
+            try { if (!File.Exists(dst)) { Parent(dst, root); File.Copy(src, dst); } } catch (Exception ex) { Log.Write("mod sync: " + ex.Message); }
+        now.Dirs = dirs.ToList();
         Directory.CreateDirectory(Root);
         File.WriteAllText(PlacedFile, JsonSerializer.Serialize(now, Json));
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool CreateHardLink(string link, string target, IntPtr security);
+
+    /// <summary>The destination is the source already: the same size and time (a hard link, or a copy, which keeps the time).</summary>
+    static bool Same(string src, string dst)
+    {
+        var a = new FileInfo(src);
+        var b = new FileInfo(dst);
+        return b.Exists && a.Length == b.Length && a.LastWriteTimeUtc == b.LastWriteTimeUtc;
+    }
+
+    /// <summary>A settings file VISE or a mod keeps changing: put in once, then left to the person.</summary>
+    static bool IsSettings(string rel) =>
+        rel.EndsWith(".ini", StringComparison.OrdinalIgnoreCase)
+        || rel.Split(Path.DirectorySeparatorChar).Any(p => p.Equals(".data", StringComparison.OrdinalIgnoreCase));
+
+    // What of VISE's own release goes beside the exe; its installer, docs, SDK and tools stay in the library.
+    static readonly string[] ViseCoreDirs = { "plugins", "scripts", "profiles" };
+    // The folders VISE loads mods from, beside the exe: plugins (.asi), scripts (.luau), mods (loose files).
+    static readonly string[] ViseModDirs = { "plugins", "scripts", "mods" };
+
+    /// <summary>Each file of a VISE layout and where it goes, relative to the folder beside the exe.</summary>
+    static IEnumerable<(string file, string rel)> ViseFiles(string src, string layout)
+    {
+        if (layout == "vise-core")
+        {
+            foreach (var f in Directory.EnumerateFiles(src))
+                if (Regex.IsMatch(Path.GetFileName(f), @"\.(dll|ini|json)$", RegexOptions.IgnoreCase)) yield return (f, Path.GetFileName(f));
+        }
+        // A mod laid out as VISE's folder (plugins\, scripts\): those folders as they are.
+        // Otherwise loose .luau scripts, which go in scripts\.
+        var tree = layout == "vise-core" ? ViseCoreDirs : ViseModDirs;
+        if (layout == "vise-core" || tree.Any(d => Directory.Exists(Path.Combine(src, d))))
+        {
+            foreach (var d in tree)
+            {
+                var sub = Path.Combine(src, d);
+                if (!Directory.Exists(sub)) continue;
+                foreach (var f in Directory.EnumerateFiles(sub, "*", SearchOption.AllDirectories))
+                    yield return (f, Path.GetRelativePath(src, f));
+            }
+            yield break;
+        }
+        foreach (var f in Directory.EnumerateFiles(src, "*", SearchOption.AllDirectories))
+            yield return (f, Path.Combine("scripts", Path.GetRelativePath(src, f)));
+    }
+
+    /// <summary>VISE's own folder in its release: the one with vise_core.dll.</summary>
+    static string? ViseCore(string content) =>
+        Directory.EnumerateFiles(content, "vise_core.dll", SearchOption.AllDirectories).Select(Path.GetDirectoryName).OrderBy(d => d!.Length).FirstOrDefault();
+
+    /// <summary>
+    /// A mod for VISE: one with .luau scripts. Its root is the folder that holds its scripts\ folder (laid
+    /// out like VISE's own: plugins\, scripts\), or, with no scripts\ folder, the folder of its scripts.
+    /// Null for any other mod.
+    /// </summary>
+    static string? ViseRoot(string content)
+    {
+        var luau = Directory.EnumerateFiles(content, "*.luau", SearchOption.AllDirectories).ToList();
+        if (luau.Count == 0) return null;
+        var scripts = Directory.EnumerateDirectories(content, "scripts", SearchOption.AllDirectories)
+            .Where(d => luau.Any(f => f.StartsWith(d + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
+            .OrderBy(d => d.Length).FirstOrDefault();
+        if (scripts != null) return Path.GetDirectoryName(scripts);
+        return luau.Select(Path.GetDirectoryName).OrderBy(d => d!.Length).First();
     }
 
     /// <summary>The newest release (pre-releases too: many mods are alpha) and its file for this runtime.</summary>
@@ -252,7 +413,7 @@ static class ModStore
                 .Select(a => (name: (string?)a?["name"] ?? "", url: (string?)a?["browser_download_url"] ?? "", size: (long?)a?["size"] ?? 0))
                 .Where(a => a.url.StartsWith("https://github.com/") && a.size > 0 && a.size <= MaxBytes && !NotForUs.IsMatch(a.name)
                     && Regex.IsMatch(a.name, @"\.(zip|asi|dll)$", RegexOptions.IgnoreCase))
-                .Select(a => (a, score: Score(a.name, family) + (a.name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+                .Select(a => (a, score: Score(a.name, family) + (a.name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ? 1 : 0) - (Partial.IsMatch(a.name) ? 3 : 0)
                     + (family == "victory" && a.name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? 1 : 0)))
                 .OrderByDescending(x => x.score)
                 .FirstOrDefault();
@@ -279,11 +440,13 @@ static class ModStore
         Save(mods);
     }
 
-    internal static async Task DownloadAsync(string url, string file, CancellationToken ct)
+    internal static async Task DownloadAsync(string url, string file, CancellationToken ct, Action<int>? percent = null)
     {
         using var res = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
         res.EnsureSuccessStatusCode();
-        if (res.Content.Headers.ContentLength > MaxBytes) throw new InvalidOperationException("too big");
+        var size = res.Content.Headers.ContentLength;
+        if (size > MaxBytes) throw new InvalidOperationException("too big");
+        var shown = -1;
         await using var src = await res.Content.ReadAsStreamAsync(ct);
         await using var dst = File.Create(file);
         var buf = new byte[81920];
@@ -294,6 +457,7 @@ static class ModStore
             total += n;
             if (total > MaxBytes) throw new InvalidOperationException("too big");
             await dst.WriteAsync(buf.AsMemory(0, n), ct);
+            if (percent != null && size > 0 && (int)(total * 100 / size.Value) is var pc && pc != shown) percent(shown = pc);
         }
     }
 
