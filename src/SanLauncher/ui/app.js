@@ -1604,7 +1604,7 @@ function renderMine() {
   $('#modNone').hidden = st.mods.length > 0;
   $('#modMine').innerHTML = st.mods.map((m) => `
     <div class="mrow ${m.on && st.master ? '' : 'off'}">
-      <span class="grow"><b>${esc(m.name)}</b><span class="dim small block">${esc(m.tag)}</span></span>
+      <span class="grow"><b>${esc(m.name)}</b><span class="dim small block">${esc(m.vise ? m.tag + ' · ' + t('ModViseTag') : m.tag)}</span></span>
       <button class="toggle ${m.on ? 'on' : ''}" data-toggle="${esc(m.repo)}" title="${esc(t('ModToggle'))}"></button>
       <button class="icon-btn" data-remove="${esc(m.repo)}" title="${esc(t('ModRemove'))}"><i data-icon="s-close-circle"></i></button>
     </div>`).join('');
@@ -1639,7 +1639,39 @@ $('#modList').addEventListener('click', async (e) => {
   renderMine();
   renderMods();
 });
-handlers['mods.progress'] = ({ repo, text }) => { if (mods.busy[repo]) { mods.busy[repo] = text; renderMods(); } };
+handlers['mods.progress'] = ({ repo, text }) => {
+  if (repo === 'link') { $('#modLinkLabel').textContent = text; return; }
+  if (mods.busy[repo]) { mods.busy[repo] = text; renderMods(); }
+};
+// A mod that is not in PortWatch's catalogue: "Adicionar" beside the search opens a panel for its GitHub
+// link; it installs from the mod's latest release. A click outside or Esc closes the panel (not mid-install).
+function modPop(open) {
+  if (!open && $('#modLinkGo').disabled) return;
+  $('#modPop').hidden = !open;
+  $('#modAddBtn').setAttribute('aria-expanded', String(open));
+  if (open) $('#modLink').focus();
+}
+$('#modAddBtn').addEventListener('click', () => modPop($('#modPop').hidden));
+document.addEventListener('mousedown', (e) => { if (!$('#modPop').hidden && !e.target.closest('.modadd')) modPop(false); });
+$('#modPop').addEventListener('keydown', (e) => { if (e.key === 'Escape') modPop(false); });
+$('#modLinkGo').addEventListener('click', async (e) => {
+  const url = $('#modLink').value.trim();
+  if (!url) return $('#modLink').focus();
+  await run(e.currentTarget, async () => {
+    try {
+      const r = await call('mods.link', { url });
+      mods.state = r.state;
+      $('#modLink').value = '';
+      toast(tf('ModInstalledOk', r.name));
+    } finally {
+      $('#modLinkLabel').textContent = t('ModLinkGo');
+      if (!$('#modLink').value) setTimeout(() => modPop(false));
+      renderMine();
+      if (mods.list) renderMods();
+    }
+  });
+});
+$('#modLink').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#modLinkGo').click(); });
 
 async function loadMods(force) {
   if (mods.list && !force) { renderMods(); return; }

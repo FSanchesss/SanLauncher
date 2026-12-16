@@ -319,6 +319,13 @@ body.pad .glyph { display: inline-grid; place-items: center; width: 20px; height
 .iacts .pill { height: 38px; padding: 0 16px; }
 .addlink { border: 1px solid rgba(138,241,253,.25); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: rgba(138,241,253,.04); margin-bottom: 14px; }
 .addlink .pathrow input { min-width: 0; }
+/* Mods page: "Adicionar" beside the search opens a small panel for a mod's GitHub link */
+.modadd { position: relative; }
+.modadd > .pill { height: 36px; padding: 0 16px; }
+.modpop { position: absolute; right: 0; top: 46px; z-index: 15; width: 380px; padding: 14px; border-radius: 14px; display: flex; flex-direction: column; gap: 10px; background: var(--bg); border: 1px solid rgba(138,241,253,.25); box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+.modpop[hidden] { display: none; }
+.modpop .pathrow input { min-width: 0; }
+html.glass .modpop { background: rgba(14, 18, 23, .9); backdrop-filter: blur(28px) saturate(1.2); }
 .beta-label { display: flex; align-items: center; gap: 8px; margin-top: 18px; }
 .beta-box { border: 1px solid rgba(138,241,253,.25); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 12px; background: rgba(138,241,253,.04); }
 .beta-box .ihead { display: flex; align-items: center; gap: 12px; }
