@@ -1,4 +1,5 @@
 using System.IO;
+using System.IO.Compression;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
@@ -180,24 +181,50 @@ public static class Coop
         sumsText.Split('\n').Select(l => l.Trim().Split((char[])[' ', '\t', '*'], StringSplitOptions.RemoveEmptyEntries))
             .FirstOrDefault(p => p.Length >= 2 && p[^1].Equals(name, StringComparison.OrdinalIgnoreCase))?[0];
 
-    /// <summary>A checked release zip, unpacked beside it and laid out for VODKA.</summary>
+    /// <summary>
+    /// A checked release zip laid out for VODKA. Only MenyooDX12.dll (from bins\both) and menyooStuff\ come out
+    /// of it: the zip's DLL-proxy loaders for other setups (version.dll, dxgi.dll) are never written to disk,
+    /// since SanLauncher does not use them and antivirus programs flag that kind of loader.
+    /// </summary>
     public static void InstallZip(Settings s, string file, string tag)
     {
         var tmp = Path.GetDirectoryName(file)!;
-        var content = Path.Combine(tmp, "content");
-        ModStore.ExtractSafely(file, content);
-        File.Delete(file);
-
-        var dll = Directory.EnumerateFiles(content, Dll, SearchOption.AllDirectories)
-            .OrderByDescending(f => Regex.IsMatch(f, @"[\\/]both[\\/]", RegexOptions.IgnoreCase)).FirstOrDefault();
-        var stuff = Directory.EnumerateDirectories(content, Stuff, SearchOption.AllDirectories)
-            .Where(d => Needed.All(n => File.Exists(Path.Combine(d, n)))).OrderBy(d => d.Length).FirstOrDefault();
-        if (dll == null || stuff == null) throw new InvalidOperationException(L.T("ModNoBinary"));
-
         var stage = Path.Combine(tmp, "stage");
         Directory.CreateDirectory(stage);
-        File.Copy(dll, Path.Combine(stage, Dll));
-        Directory.Move(stuff, Path.Combine(stage, Stuff));
+        var root = Path.GetFullPath(stage) + Path.DirectorySeparatorChar;
+        using (var z = ZipFile.OpenRead(file))
+        {
+            static string Norm(string n) => n.Replace('\\', '/');
+            var dll = z.Entries.Where(e => Path.GetFileName(Norm(e.FullName)).Equals(Dll, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(e => Regex.IsMatch(Norm(e.FullName), "(^|/)both/", RegexOptions.IgnoreCase)).FirstOrDefault();
+            // The menyooStuff folder that holds the game's addresses (the shallowest, if there are several).
+            var stuff = z.Entries.Select(e => Norm(e.FullName))
+                .Select(n => Regex.Match(n, "^(.*?(?:^|/)" + Stuff + "/)" + "(?:rvas|names)\\.json$", RegexOptions.IgnoreCase))
+                .Where(m => m.Success).Select(m => m.Groups[1].Value)
+                .GroupBy(p => p, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() >= Needed.Length).Select(g => g.Key)
+                .OrderBy(p => p.Length).FirstOrDefault();
+            if (dll == null || stuff == null) throw new InvalidOperationException(L.T("ModNoBinary"));
+            long total = 0;
+            void Put(ZipArchiveEntry e, string rel)
+            {
+                var dst = Path.GetFullPath(Path.Combine(stage, rel));
+                if (!dst.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return;
+                total += e.Length;
+                if (total > 600L << 20) throw new InvalidOperationException("too big");
+                Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
+                e.ExtractToFile(dst, true);
+            }
+            Put(dll, Dll);
+            foreach (var e in z.Entries)
+            {
+                var n = Norm(e.FullName);
+                if (n.EndsWith('/') || !n.StartsWith(stuff, StringComparison.OrdinalIgnoreCase)) continue;
+                // Menyoo's data and settings only: no program files from inside menyooStuff either.
+                if (Regex.IsMatch(n, @"\.(dll|asi|exe)$", RegexOptions.IgnoreCase)) continue;
+                Put(e, Path.Combine(Stuff, n[stuff.Length..]));
+            }
+        }
+        File.Delete(file);
         // Menyoo's settings start from its example file, in the launcher's language.
         var cfg = Path.Combine(stage, Stuff, "menyooConfig.ini");
         var example = Path.Combine(stage, Stuff, "menyooConfig.example.ini");
