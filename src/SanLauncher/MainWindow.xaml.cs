@@ -369,6 +369,24 @@ public partial class MainWindow : Window
                 _ = Dispatcher.BeginInvoke(() => Application.Current.Shutdown());
                 return new { ok = true };
             }
+            case "self.pre":
+            {
+                // Test versions: only here (Settings), never in the update notice.
+                var r = await SelfUpdate.PreAsync(_life.Token);
+                return new { version = SelfUpdate.Current.ToString(3), pre = r?.Version.ToString(3) ?? "", tag = r?.Tag ?? "", newer = r != null && r.Version > SelfUpdate.Current, page = r?.Page ?? "" };
+            }
+            case "self.pre.update":
+            {
+                if (GameRunner.IsRunning()) throw new InvalidOperationException(L.T("SelfGameOpen"));
+                var r = await SelfUpdate.PreAsync(_life.Token);
+                if (r == null || r.Version <= SelfUpdate.Current) throw new InvalidOperationException(L.F("PreNone", SelfUpdate.Current.ToString(3)));
+                string exe;
+                try { exe = await SelfUpdate.InstallAsync(r, new Progress<int>(p => Push("self.progress", p)), _life.Token); }
+                catch (UnauthorizedAccessException) { OpenUrl(r.Page); throw new InvalidOperationException(L.T("SelfNoWrite")); }
+                SelfUpdate.Restart(exe);
+                _ = Dispatcher.BeginInvoke(() => Application.Current.Shutdown());
+                return new { ok = true };
+            }
             case "updates.check":
             {
                 // Every installation, side by side; with fetch, git first asks each remote what is new.

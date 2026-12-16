@@ -34,9 +34,27 @@ public static class SelfUpdate
     {
         using var http = Http(15);
         var j = JsonNode.Parse(await http.GetStringAsync($"https://api.github.com/repos/{Repo}/releases/latest", ct));
-        if (j == null || (bool?)j["draft"] == true || (bool?)j["prerelease"] == true) return null;
+        return j == null || (bool?)j["prerelease"] == true ? null : Parse(j);
+    }
+
+    /// <summary>
+    /// The newest pre-release (a test version), or null. Never part of the update notice: it is offered
+    /// only in Settings, to whoever goes there for it.
+    /// </summary>
+    public static async Task<Release?> PreAsync(CancellationToken ct)
+    {
+        using var http = Http(15);
+        var list = JsonNode.Parse(await http.GetStringAsync($"https://api.github.com/repos/{Repo}/releases?per_page=20", ct))?.AsArray() ?? new JsonArray();
+        return list.Where(j => j != null && (bool?)j["prerelease"] == true).Select(j => Parse(j!)).OfType<Release>()
+            .OrderByDescending(r => r.Version).FirstOrDefault();
+    }
+
+    /// <summary>A release's version and its SanLauncher.exe; null for a draft or a release without one.</summary>
+    static Release? Parse(JsonNode j)
+    {
+        if ((bool?)j["draft"] == true) return null;
         var tag = (string?)j["tag_name"] ?? "";
-        if (!Version.TryParse(tag.TrimStart('v', 'V'), out var v)) return null;
+        if (!Version.TryParse(tag.TrimStart('v', 'V').Split('-')[0], out var v)) return null;
         var asset = j["assets"]?.AsArray().FirstOrDefault(a => string.Equals((string?)a?["name"], Asset, StringComparison.OrdinalIgnoreCase));
         var url = (string?)asset?["browser_download_url"];
         if (url == null || !url.StartsWith($"https://github.com/{Repo}/releases/download/", StringComparison.OrdinalIgnoreCase)) return null;

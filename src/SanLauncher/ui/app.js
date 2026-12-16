@@ -224,6 +224,7 @@ function go(p) {
   if (p === 'xbox') bandArt();
   if (p === 'mp') loadServers();
   if (p === 'mods') { loadMods(); loadModState(); }
+  if (p === 'settings') loadPre();
   if (p === 'news') loadNews();
   if (p === 'settings') fillSettings();
 }
@@ -991,7 +992,30 @@ $('#selfChip').addEventListener('click', async (e) => {
   });
   selfUpd.busy = false;
 });
-handlers['self.progress'] = (p) => { $('#selfChipText').textContent = tf('SelfDownloading', p); };
+handlers['self.progress'] = (p) => {
+  if (pre.busy) $('#preBtnText').textContent = tf('SelfDownloading', p);
+  else $('#selfChipText').textContent = tf('SelfDownloading', p);
+};
+
+// ---- test versions (pre-releases): never in the notice above, only in Settings.
+const pre = { info: null, busy: false };
+async function loadPre() {
+  if (pre.busy) return;
+  try { pre.info = await call('self.pre'); }
+  catch { $('#preText').textContent = t('PreFail'); $('#preBtn').hidden = true; return; }
+  $('#preText').textContent = pre.info.newer ? tf('PreNew', pre.info.pre, pre.info.version) : tf('PreNone', pre.info.version);
+  $('#preBtn').hidden = !pre.info.newer;
+  $('#preBtnText').textContent = tf('PreUpdate', pre.info.pre);
+}
+$('#preBtn').addEventListener('click', async () => {
+  if (pre.busy || !pre.info?.newer) return;
+  if (!await confirmBox(t('SelfTitle'), tf('PreConfirm', pre.info.pre))) return;
+  pre.busy = true;
+  $('#preBtn').disabled = true;
+  try { await call('self.pre.update'); $('#preBtnText').textContent = t('SelfRestart'); }
+  catch (err) { toast(err.message, true); $('#preBtnText').textContent = tf('PreUpdate', pre.info.pre); $('#preBtn').disabled = false; }
+  pre.busy = false;
+});
 
 // Updates for every installation, not only the selected one: git fetch in each checkout (no GitHub API limits),
 // then each card says where it stands. upd.info mirrors the selected one for the bell, the chip and Novidades.
