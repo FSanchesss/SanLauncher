@@ -96,6 +96,9 @@ public sealed class Settings
     /// <summary>Store ids of add-ons the user bought on their console account (LARP_OWNED, comma-separated),
     /// e.g. 9PN4LLBR8RCH for the Ultimate Edition Upgrade. Empty: none.</summary>
     public string OwnedAddons { get; set; } = "";
+
+    /// <summary>The folder the co-op files (Menyoo DX12) were last installed from, for updates (Coop).</summary>
+    public string CoopSource { get; set; } = "";
     /// <summary>Builds added by their GitHub link (see CustomRuntimes).</summary>
     public List<CustomRuntime> CustomRuntimes { get; set; } = new();
     /// <summary>Beta features are on: the VR mode (SanVr and the VR installation).</summary>

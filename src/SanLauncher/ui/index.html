@@ -282,6 +282,22 @@
             </div>
             <div class="bstate"><i data-icon="s-danger-triangle"></i><span><b data-t="MReady"></b><small data-t="MClientText"></small></span></div>
           </section>
+          <div class="card coop" id="coopCard">
+            <div class="coop-top">
+              <span class="sq"><i data-icon="s-users-group-rounded"></i></span>
+              <span class="grow"><b data-t="CoopTitle"></b><span class="dim small block" id="coopState"></span></span>
+              <button class="link small" id="coopSaves" hidden><i data-icon="s-folder"></i><span data-t="CoopSaves"></span></button>
+              <button class="link small" id="coopFolder"><i data-icon="s-folder"></i><span data-t="CoopFromFolder"></span></button>
+              <button class="pill pill-ghost" id="coopInstall"><i data-icon="s-download-minimalistic"></i><span id="coopInstallLabel" data-t="CoopInstall"></span></button>
+              <button class="pill pill-cyan" id="coopPlay" hidden><i data-icon="s-gamepad"></i><span data-t="CoopPlay"></span></button>
+            </div>
+            <p class="dim small" data-t="CoopText"></p>
+            <ol class="coop-how small">
+              <li data-t="CoopHow1"></li>
+              <li data-t="CoopHow2"></li>
+              <li data-t="CoopHow3"></li>
+            </ol>
+          </div>
           <div class="toolbar">
             <div class="chips" id="mpFilter">
               <button data-v="all" class="on" data-t="MAll"></button><button data-v="rp" data-t="MRp"></button><button data-v="free" data-t="MFree"></button><button data-v="official" data-t="MOfficial"></button><button data-v="open" data-t="MOpen"></button>
@@ -419,6 +435,9 @@
             <label class="beta-label"><span data-t="BetaTitle"></span> <span class="tag teal">BETA</span></label>
             <div class="toggle-row"><button class="toggle" id="sBeta"></button><span data-t="BetaVr"></span></div>
             <div class="beta-box" id="betaBox" hidden></div>
+            <label class="beta-label"><span data-t="PreTitle"></span> <span class="tag teal">PRE-RELEASE</span></label>
+            <p class="hint" data-t="PreHint"></p>
+            <div class="pre-row"><span class="grow dim small" id="preText"></span><button class="pill pill-ghost" id="preBtn" hidden><i data-icon="s-download-minimalistic"></i><span id="preBtnText"></span></button></div>
 
             <div class="actions spaced">
               <button class="pill pill-cyan" id="saveSettings"><span data-t="Save"></span></button>

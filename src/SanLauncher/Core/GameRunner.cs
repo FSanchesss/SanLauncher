@@ -188,7 +188,7 @@ public static class GameRunner
     }
 
     /// <summary>Starts the game in its own console window (VIctory asks its one-time questions there).</summary>
-    public static Process Start(Settings s, Profile p, bool preload = false)
+    public static Process Start(Settings s, Profile p, bool preload = false, bool coop = false)
     {
         if (!Paths.GameDirOk(s.GameDir)) throw new InvalidOperationException(L.T("InvalidGame"));
         if (!Paths.VictoryOk(s.VictoryExe)) throw new InvalidOperationException(L.T("InvalidVictory"));
@@ -196,6 +196,9 @@ public static class GameRunner
         var kind = KindOf(s);
         if (p.Vr && !kind.IsVodka) throw new InvalidOperationException(L.T("VrNeedsVodka"));
         if (p.Vr && !s.Beta) throw new InvalidOperationException(L.T("VrBetaOff"));
+        if (coop && !kind.IsVodka) throw new InvalidOperationException(L.T("CoopNeedsVodka"));
+        if (coop && !Coop.Installed) throw new InvalidOperationException(L.T("CoopNotInstalled"));
+        if (coop) Coop.EnsureData(s);
         // The mods folder of this runtime gets exactly the mods that are on (the runtime may have changed).
         try { ModStore.Sync(s); } catch (Exception ex) { Log.Write("mods: " + ex.Message); }
         var psi = new ProcessStartInfo(s.VictoryExe)
@@ -212,6 +215,8 @@ public static class GameRunner
             if (LarpSync.Get(s, p) == null) LarpSync.ReadBack(s, p);
             LarpSync.Write(s, p);
             LarpEnvironment(s, p, psi.Environment);
+            // Co-op: Menyoo from its own folder, on a copy of the saves (the profile's Extra lines stay under it).
+            if (coop) Coop.Apply(psi.Environment);
             // A larp fork that renamed its switches (Project Kovak reads KOVAK_*): same switches, its prefix.
             if (!kind.EnvPrefix.Equals("LARP_", StringComparison.OrdinalIgnoreCase))
                 foreach (var key in psi.Environment.Keys.Where(k => k.StartsWith("LARP_", StringComparison.OrdinalIgnoreCase)).ToList())

@@ -48,6 +48,8 @@ static class ModStore
         public string Payload { get; set; } = "";
         public bool Enabled { get; set; } = true;
         public DateTime Installed { get; set; }
+        /// <summary>The co-op mod (Menyoo DX12): kept in Coop's own folder, loaded only by "Jogar co-op".</summary>
+        public bool Coop { get; set; }
     }
 
     sealed class Placed
@@ -88,12 +90,12 @@ static class ModStore
     }
 
     /// <summary>Whether any installed mod is on: larp and VODKA load their mods folder only then.</summary>
-    public static bool AnyOn(Settings s) => s.ModsOn && List().Any(m => m.Enabled);
+    public static bool AnyOn(Settings s) => s.ModsOn && List().Any(m => m.Enabled && !m.Coop);
 
     /// <summary>For the page: each installed mod's state, by repository.</summary>
     public static object State(Settings s) => new
     {
-        mods = List().OrderBy(m => m.Installed).Select(m => new { repo = m.Repo, name = m.Name, tag = m.Tag, on = m.Enabled }),
+        mods = List().Where(m => !m.Coop || Core.Coop.Installed).OrderBy(m => m.Installed).Select(m => new { repo = m.Repo, name = m.Name, tag = m.Tag, on = m.Enabled, coop = m.Coop }),
         family = Family(s),
         master = s.ModsOn,
     };
@@ -105,6 +107,14 @@ static class ModStore
         await Gate.WaitAsync(ct);
         try
         {
+            // Menyoo DX12 is the co-op: its own layout, its own folder (Coop), never in the normal game.
+            // A build of the person's own (installed from a folder) is never replaced by the release.
+            if (Core.Coop.IsRepo(repo))
+            {
+                if (Core.Coop.IsSource(s.CoopSource)) Core.Coop.InstallFrom(s, s.CoopSource);
+                else await Core.Coop.InstallReleaseAsync(s, progress, ct);
+                return;
+            }
             var family = Family(s);
             progress(L.T("ModFinding"));
             var (tag, asset, url) = await PickAsync(repo, family, ct)
@@ -153,6 +163,7 @@ static class ModStore
         if (GameRunner.IsRunning()) throw new InvalidOperationException(L.T("ModGameOpen"));
         var mods = List();
         var m = mods.FirstOrDefault(x => x.Repo.Equals(repo, StringComparison.OrdinalIgnoreCase)) ?? throw new InvalidOperationException("mod");
+        if (m.Coop) return; // the co-op mod is on only in "Jogar co-op"
         m.Enabled = on;
         Save(mods);
         Sync(s);
@@ -162,6 +173,7 @@ static class ModStore
     {
         if (GameRunner.IsRunning()) throw new InvalidOperationException(L.T("ModGameOpen"));
         var mods = List();
+        if (Core.Coop.IsRepo(repo)) Core.Coop.Remove();
         mods.RemoveAll(m => m.Repo.Equals(repo, StringComparison.OrdinalIgnoreCase));
         Save(mods);
         Sync(s);
@@ -187,7 +199,7 @@ static class ModStore
         var dir = ActiveDir(s);
         var family = Family(s);
         var now = new Placed { Dir = dir };
-        var on = s.ModsOn ? List().Where(m => m.Enabled).ToList() : new();
+        var on = s.ModsOn ? List().Where(m => m.Enabled && !m.Coop).ToList() : new();
         if (on.Count > 0 && !Directory.Exists(dir)) { Directory.CreateDirectory(dir); now.Dirs.Add(dir); }
         foreach (var m in on)
         {
@@ -258,7 +270,16 @@ static class ModStore
         return (Regex.IsMatch(n, "vodka") ? 5 : larp ? 4 : 0) - (victory && !larp ? 6 : 0);
     }
 
-    static async Task DownloadAsync(string url, string file, CancellationToken ct)
+    /// <summary>The co-op mod in the list, installed from a folder or from its release (Coop).</summary>
+    public static void RegisterCoop(string tag)
+    {
+        var mods = List();
+        mods.RemoveAll(m => m.Repo.Equals(Core.Coop.Repo, StringComparison.OrdinalIgnoreCase));
+        mods.Add(new Mod { Repo = Core.Coop.Repo, Name = "Menyoo DX12 (co-op)", Tag = tag, Family = "larp", Enabled = true, Coop = true, Installed = DateTime.Now });
+        Save(mods);
+    }
+
+    internal static async Task DownloadAsync(string url, string file, CancellationToken ct)
     {
         using var res = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
         res.EnsureSuccessStatusCode();
@@ -277,7 +298,7 @@ static class ModStore
     }
 
     /// <summary>Unzips without letting an entry write outside the folder, or the whole thing grow past the limit.</summary>
-    static void ExtractSafely(string zip, string dir)
+    internal static void ExtractSafely(string zip, string dir)
     {
         var root = Path.GetFullPath(dir) + Path.DirectorySeparatorChar;
         long total = 0;

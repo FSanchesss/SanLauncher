@@ -224,6 +224,7 @@ function go(p) {
   if (p === 'xbox') bandArt();
   if (p === 'mp') loadServers();
   if (p === 'mods') { loadMods(); loadModState(); }
+  if (p === 'settings') loadPre();
   if (p === 'news') loadNews();
   if (p === 'settings') fillSettings();
 }
@@ -402,10 +403,12 @@ $('#shaderBtn').addEventListener('click', () => play(true));
 $('#setupBtn').addEventListener('click', () => go('settings'));
 handlers['play.progress'] = ({ text }) => { $('#playLabel').textContent = text; };
 handlers['game.start'] = () => {
+  $('#coopPlay').disabled = true;
   $('#playLabel').textContent = t('HPlaying'); $('#gameState').textContent = t('HPlaying'); $('#shaderBtn').hidden = true;
 };
 handlers['game.exit'] = (d) => {
   renderState(d.state);
+  loadCoop();
   loadSaves();
   if (d.f1Changed) {
     // What was changed in F1 during the game is now the installation's.
@@ -991,7 +994,30 @@ $('#selfChip').addEventListener('click', async (e) => {
   });
   selfUpd.busy = false;
 });
-handlers['self.progress'] = (p) => { $('#selfChipText').textContent = tf('SelfDownloading', p); };
+handlers['self.progress'] = (p) => {
+  if (pre.busy) $('#preBtnText').textContent = tf('SelfDownloading', p);
+  else $('#selfChipText').textContent = tf('SelfDownloading', p);
+};
+
+// ---- test versions (pre-releases): never in the notice above, only in Settings.
+const pre = { info: null, busy: false };
+async function loadPre() {
+  if (pre.busy) return;
+  try { pre.info = await call('self.pre'); }
+  catch { $('#preText').textContent = t('PreFail'); $('#preBtn').hidden = true; return; }
+  $('#preText').textContent = pre.info.newer ? tf('PreNew', pre.info.pre, pre.info.version) : tf('PreNone', pre.info.version);
+  $('#preBtn').hidden = !pre.info.newer;
+  $('#preBtnText').textContent = tf('PreUpdate', pre.info.pre);
+}
+$('#preBtn').addEventListener('click', async () => {
+  if (pre.busy || !pre.info?.newer) return;
+  if (!await confirmBox(t('SelfTitle'), tf('PreConfirm', pre.info.pre))) return;
+  pre.busy = true;
+  $('#preBtn').disabled = true;
+  try { await call('self.pre.update'); $('#preBtnText').textContent = t('SelfRestart'); }
+  catch (err) { toast(err.message, true); $('#preBtnText').textContent = tf('PreUpdate', pre.info.pre); $('#preBtn').disabled = false; }
+  pre.busy = false;
+});
 
 // Updates for every installation, not only the selected one: git fetch in each checkout (no GitHub API limits),
 // then each card says where it stands. upd.info mirrors the selected one for the bell, the chip and Novidades.
@@ -1519,6 +1545,7 @@ $('#editor').addEventListener('mousedown', (e) => { if (e.target.id === 'editor'
 const mp = { list: null, filter: 'all', q: '' };
 async function loadServers(force) {
   $('#mpArt').style.cssText = bg(5);
+  loadCoop();
   if (mp.list && !force) { renderServers(); return; }
   $('#mpList').innerHTML = `<div class="empty">${esc(t('Loading'))}</div>`;
   try { mp.list = (await call('mp.servers')).servers; }
@@ -1557,6 +1584,44 @@ $('#mpFilter').addEventListener('click', (e) => {
 $('#mpSearch').addEventListener('input', (e) => { mp.q = e.target.value.trim().toLowerCase(); renderServers(); });
 $('#mpRefresh').addEventListener('click', (e) => run(e.currentTarget, () => loadServers(true)));
 
+// ---- co-op with friends: Menyoo DX12's co-op on VODKA, from its own folder and a copy of the saves.
+const coop = { state: null };
+function renderCoop(st) {
+  coop.state = st;
+  const running = app.state && app.state.running;
+  $('#coopState').textContent = st.installed ? tf('CoopReady', st.when) : t('CoopMissing');
+  $('#coopPlay').hidden = !st.installed;
+  $('#coopPlay').disabled = !!running || !(app.state && app.state.ready);
+  $('#coopSaves').hidden = !st.savesCopied;
+  // Not installed: pick the folder. Installed: update from the same folder when it has a newer build.
+  $('#coopInstallLabel').textContent = !st.installed ? t('CoopInstall') : st.update ? t('CoopUpdate') : t('CoopReinstall');
+  $('#coopInstall').classList.toggle('pill-cyan', !st.installed || st.update);
+  $('#coopInstall').classList.toggle('pill-ghost', st.installed && !st.update);
+}
+async function loadCoop() { try { renderCoop(await call('coop.state')); } catch { } }
+async function coopInstall(btn, args) {
+  const before = coop.state ? coop.state.when : '';
+  await run(btn, async () => {
+    try {
+      const st = await call('coop.install', args);
+      renderCoop(st);
+      if (st.installed && st.when !== before) toast(t('CoopInstalledOk'));
+    } finally { renderCoop(coop.state || { installed: false }); loadModState(); }
+  });
+}
+// Not installed or no folder of one's own: Menyoo's official release. Update: again from the same folder.
+$('#coopInstall').addEventListener('click', (e) => coopInstall(e.currentTarget, { update: !!(coop.state && coop.state.update) }));
+$('#coopFolder').addEventListener('click', (e) => coopInstall(e.currentTarget, { folder: true }));
+handlers['coop.progress'] = ({ text }) => { $('#coopInstallLabel').textContent = text; };
+$('#coopSaves').addEventListener('click', () => call('coop.saves'));
+$('#coopPlay').addEventListener('click', async () => {
+  const btn = $('#coopPlay');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  try { await call('coop.play'); }
+  catch (e) { toast(e.message, true); renderState(await call('state')); loadCoop(); }
+});
+
 // ---------------- mods: PortWatch's catalogue, kept apart from the normal game ----------------
 const mods = { list: null, cat: 'all', q: '' };
 // Other launchers are not mods: PortWatch's "launchers" category is left out of this page.
@@ -1579,9 +1644,9 @@ function renderMine() {
   $('#modsOn').classList.toggle('on', st.master);
   $('#modNone').hidden = st.mods.length > 0;
   $('#modMine').innerHTML = st.mods.map((m) => `
-    <div class="mrow ${m.on && st.master ? '' : 'off'}">
-      <span class="grow"><b>${esc(m.name)}</b><span class="dim small block">${esc(m.tag)}</span></span>
-      <button class="toggle ${m.on ? 'on' : ''}" data-toggle="${esc(m.repo)}" title="${esc(t('ModToggle'))}"></button>
+    <div class="mrow ${m.coop || (m.on && st.master) ? '' : 'off'}">
+      <span class="grow"><b>${esc(m.name)}</b><span class="dim small block">${esc(m.coop ? m.tag + ' · ' + t('CoopModHint') : m.tag)}</span></span>
+      ${m.coop ? '' : `<button class="toggle ${m.on ? 'on' : ''}" data-toggle="${esc(m.repo)}" title="${esc(t('ModToggle'))}"></button>`}
       <button class="icon-btn" data-remove="${esc(m.repo)}" title="${esc(t('ModRemove'))}"><i data-icon="s-close-circle"></i></button>
     </div>`).join('');
   paintIcons($('#modMine'));
@@ -1610,6 +1675,7 @@ $('#modList').addEventListener('click', async (e) => {
   try {
     mods.state = await call('mods.install', { repo, name });
     toast(tf('ModInstalledOk', name));
+    loadCoop();
   } catch (err) { toast(err.message, true); }
   delete mods.busy[repo];
   renderMine();

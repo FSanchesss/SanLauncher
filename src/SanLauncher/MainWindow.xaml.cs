@@ -334,6 +334,31 @@ public partial class MainWindow : Window
                 ModStore.Sync(_s);
                 return ModStore.State(_s);
             case "mp.servers": return await Runtime.ServersAsync(_life.Token);
+            case "coop.state": return Coop.State(_s);
+            case "coop.install":
+            {
+                // From a folder: the one the player picks ("folder"), or the one used before (a build of their
+                // own is never replaced by the release). Otherwise Menyoo's official release, as on the Mods page.
+                var folder = (bool?)a["folder"] == true;
+                if (!folder && Coop.IsSource(_s.CoopSource)) { Coop.InstallFrom(_s, _s.CoopSource); return Coop.State(_s); }
+                if (folder)
+                {
+                    var dlg = new OpenFolderDialog { Title = L.T("CoopPick") };
+                    if (Coop.IsSource(_s.CoopSource)) dlg.InitialDirectory = _s.CoopSource;
+                    if (dlg.ShowDialog(this) != true) return Coop.State(_s);
+                    Coop.InstallFrom(_s, dlg.FolderName);
+                    return Coop.State(_s);
+                }
+                await ModStore.InstallAsync(_s, Coop.Repo, "Menyoo DX12", (text) => Dispatcher.Invoke(() => Push("coop.progress", new { text })), _life.Token);
+                return Coop.State(_s);
+            }
+            case "coop.play":
+                await GameRunner.PrepareAsync(_s, (text) => Dispatcher.Invoke(() => Push("play.progress", new { text })), _life.Token);
+                Play(coop: true);
+                return null;
+            case "coop.saves":
+                OpenPath(Directory.Exists(Coop.DataDir) ? Coop.DataDir : Coop.Root);
+                return null;
             case "f1.get":
             {
                 // What VIctory's F1 menu saved: applied over every start's options (console, DLSS,
@@ -362,6 +387,24 @@ public partial class MainWindow : Window
                 if (GameRunner.IsRunning()) throw new InvalidOperationException(L.T("SelfGameOpen"));
                 // Read the release again: its file may have been replaced since the check.
                 var r = await SelfUpdate.CheckAsync(_life.Token) ?? throw new InvalidOperationException(L.T("SelfNone"));
+                string exe;
+                try { exe = await SelfUpdate.InstallAsync(r, new Progress<int>(p => Push("self.progress", p)), _life.Token); }
+                catch (UnauthorizedAccessException) { OpenUrl(r.Page); throw new InvalidOperationException(L.T("SelfNoWrite")); }
+                SelfUpdate.Restart(exe);
+                _ = Dispatcher.BeginInvoke(() => Application.Current.Shutdown());
+                return new { ok = true };
+            }
+            case "self.pre":
+            {
+                // Test versions: only here (Settings), never in the update notice.
+                var r = await SelfUpdate.PreAsync(_life.Token);
+                return new { version = SelfUpdate.Current.ToString(3), pre = r?.Version.ToString(3) ?? "", tag = r?.Tag ?? "", newer = r != null && r.Version > SelfUpdate.Current, page = r?.Page ?? "" };
+            }
+            case "self.pre.update":
+            {
+                if (GameRunner.IsRunning()) throw new InvalidOperationException(L.T("SelfGameOpen"));
+                var r = await SelfUpdate.PreAsync(_life.Token);
+                if (r == null || r.Version <= SelfUpdate.Current) throw new InvalidOperationException(L.T("PreNone"));
                 string exe;
                 try { exe = await SelfUpdate.InstallAsync(r, new Progress<int>(p => Push("self.progress", p)), _life.Token); }
                 catch (UnauthorizedAccessException) { OpenUrl(r.Page); throw new InvalidOperationException(L.T("SelfNoWrite")); }
@@ -708,17 +751,17 @@ public partial class MainWindow : Window
 
     // ================= play =================
 
-    async void Play(bool preload = false)
+    async void Play(bool preload = false, bool coop = false)
     {
         var p = _s.Current;
-        var game = GameRunner.Start(_s, p, preload);
+        var game = GameRunner.Start(_s, p, preload, coop);
         p.LastPlayed = DateTime.Now;
         if (preload) p.ShaderKey = p.ShaderKeyNow;
         _s.Save();
-        Push("game.start", null);
-        // Each story save written during this session gets a picture of the game window.
+        Push("game.start", new { coop });
+        // Each story save written during this session gets a picture of the game window (not the co-op copy's).
         SaveShots.Taken = (name) => Push("saves.shot", new { name });
-        SaveShots.Start(_s, game);
+        if (!coop) SaveShots.Start(_s, game);
         if (_s.MinimizeOnPlay) WindowState = WindowState.Minimized;
         await game.WaitForExitAsync();
         SaveShots.Stop();
