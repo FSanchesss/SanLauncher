@@ -404,7 +404,7 @@ public partial class MainWindow : Window
             {
                 if (GameRunner.IsRunning()) throw new InvalidOperationException(L.T("SelfGameOpen"));
                 var r = await SelfUpdate.PreAsync(_life.Token);
-                if (r == null || r.Version <= SelfUpdate.Current) throw new InvalidOperationException(L.T("PreNone"));
+                if (r == null || r.Version <= SelfUpdate.Current) throw new InvalidOperationException(L.F("PreNone", SelfUpdate.Current.ToString(3)));
                 string exe;
                 try { exe = await SelfUpdate.InstallAsync(r, new Progress<int>(p => Push("self.progress", p)), _life.Token); }
                 catch (UnauthorizedAccessException) { OpenUrl(r.Page); throw new InvalidOperationException(L.T("SelfNoWrite")); }
