@@ -235,7 +235,7 @@ $('#promptBack').addEventListener('click', () => go('play'));
 $('#promptPlay').addEventListener('click', () => play());
 $('#bell').addEventListener('click', () => go('news'));
 $('#storyGo').addEventListener('click', () => go('saves'));
-$('#allNews').addEventListener('click', () => go('news'));
+$('#allNews').addEventListener('click', () => go('mods'));
 $('#xboxPromo').addEventListener('click', () => go('xbox'));
 $('#gearBtn').addEventListener('click', () => { go('profiles'); setTimeout(openEditor, 240); });
 
@@ -395,18 +395,22 @@ async function play(preload = false) {
   gsap.fromTo(btn, { scale: .96 }, { scale: 1, duration: .5, ease: 'elastic.out(1, .5)' });
   btn.disabled = true;
   $('#playLabel').textContent = t('HStarting');
-  try { await (preload ? call('victory.tool', { name: 'preload' }) : call('play')); }
-  catch (e) { toast(e.message, true); renderState(await call('state')); }
+  try { await (preload ? call('victory.tool', { name: 'preload' }) : call('play')); return true; }
+  catch (e) { toast(e.message, true); renderState(await call('state')); return false; }
 }
 $('#playBtn').addEventListener('click', () => play());
 $('#shaderBtn').addEventListener('click', () => play(true));
 $('#setupBtn').addEventListener('click', () => go('settings'));
 handlers['play.progress'] = ({ text }) => { $('#playLabel').textContent = text; };
 handlers['game.start'] = () => {
+  // The loading screen comes up in place of the runtime's console (the glass Play button brings it in its own way).
+  if (!window.glassPlayTakesStart?.()) showGameLoad();
   $('#coopPlay').disabled = true;
   $('#playLabel').textContent = t('HPlaying'); $('#gameState').textContent = t('HPlaying'); $('#shaderBtn').hidden = true;
 };
+handlers['game.window'] = () => hideGameLoad(true);
 handlers['game.exit'] = (d) => {
+  hideGameLoad(false);
   renderState(d.state);
   loadCoop();
   loadSaves();
@@ -419,6 +423,59 @@ handlers['game.exit'] = (d) => {
   } else toast(t('Closed').replace('{0}', d.code));
 };
 setInterval(async () => { try { renderState(await call('state')); } catch { } }, 4000);
+
+// ---------------- loading screen while the game opens ----------------
+// Shown from the moment the runtime starts until the game's own window is up (game.window), with the
+// game's logo over the launcher's art. The runtime's console is hidden; "Show console" brings it back.
+const gl = { open: false, t0: 0, tls: [], timers: [] };
+function glStep(text) {
+  const el = $('#glStep');
+  if (el.textContent === text) return;
+  gsap.to(el, { opacity: 0, y: -4, duration: .18, onComplete: () => { el.textContent = text; gsap.fromTo(el, { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: .3 }); } });
+}
+function showGameLoad() {
+  if (gl.open) return;
+  gl.open = true; gl.t0 = Date.now();
+  const el = $('#gameLoad');
+  el.classList.remove('slow');
+  $('#glArt').setAttribute('style', bg(Math.floor(Math.random() * 12)));
+  $('#glTitle').textContent = t('LoadTitle');
+  $('#glRt').textContent = kindName(curRuntime());
+  $('#glStep').textContent = tf('LoadStart', kindName(curRuntime()));
+  el.hidden = false;
+  gl.tls = [
+    gsap.fromTo(el, { opacity: 0 }, { opacity: 1, duration: .45, ease: 'power2.out' }),
+    gsap.fromTo('#glLogo', { scale: .86, opacity: 0, filter: 'blur(10px)' }, { scale: 1, opacity: 1, filter: 'blur(0px)', duration: 1.1, ease: 'expo.out', delay: .1 }),
+    gsap.to('#glLogo', { scale: 1.035, duration: 2.4, ease: 'sine.inOut', yoyo: true, repeat: -1, delay: 1.2 }),
+    gsap.fromTo('#glArt', { scale: 1 }, { scale: 1.08, duration: 40, ease: 'none' }),
+    gsap.fromTo('#glBar', { width: '0%' }, { width: '88%', duration: 45, ease: 'power2.out' }),
+  ];
+  const tips = [1, 2, 3, 4].sort(() => Math.random() - .5);
+  let ti = 0;
+  const tip = () => {
+    const n = tips[ti++ % tips.length];
+    $('#glTip').innerHTML = `<b>${esc(t('HlTip'))}</b>${esc(t('Tip' + n + 'T'))}`;
+    gsap.fromTo('#glTip', { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: .5 });
+  };
+  tip();
+  gl.timers = [
+    setInterval(tip, 7000),
+    setTimeout(() => glStep(t('LoadWorld')), 5000),
+    setTimeout(() => glStep(t('LoadShaders')), 16000),
+    setTimeout(() => { glStep(t('LoadSlow')); el.classList.add('slow'); }, 45000),
+  ];
+}
+function hideGameLoad(ready) {
+  if (!gl.open) return;
+  gl.open = false;
+  gl.timers.forEach((x) => { clearTimeout(x); clearInterval(x); });
+  const el = $('#gameLoad');
+  const go = () => gsap.to(el, { opacity: 0, duration: .5, ease: 'power2.in', onComplete: () => { el.hidden = true; gl.tls.forEach((x) => x.kill()); } });
+  if (!ready) return go();
+  glStep(t('LoadReady'));
+  gsap.to('#glBar', { width: '100%', duration: .5, ease: 'power2.out', overwrite: true, onComplete: () => setTimeout(go, 600) });
+}
+$('#glConsole').addEventListener('click', () => call('game.console').catch(() => {}));
 
 // ---------------- installations page ----------------
 let editing = null;
@@ -864,7 +921,7 @@ function renderBeta() {
   box.hidden = !on;
   if (!on) return;
   const have = !!(app.settings.exes || {}).sanvr, inUse = curRuntime() === 'sanvr';
-  box.innerHTML = `<div class="ihead"><span class="sq txt">SV</span><span class="grow"><b>SanVr</b><small>${esc(t('BetaSanVr'))}</small></span>${inUse ? `<span class="tag cyan">${esc(t('IInUse'))}</span>` : ''}</div>
+  box.innerHTML = `<div class="ihead"><span class="vr-thumb"></span><span class="grow"><b>SanVr</b><small>${esc(t('BetaSanVr'))}</small></span>${inUse ? `<span class="tag cyan">${esc(t('IInUse'))}</span>` : ''}</div>
     <div class="iacts">${have ? (inUse ? '' : `<button class="pill pill-white" data-beta-use>${esc(t('IUse'))}</button>`) : `<button class="pill pill-white" data-beta-install>${esc(t('BetaInstall'))}</button>`}
       <button class="pill pill-ghost" data-url="https://github.com/FSanchesss/SanVr">${site('https://github.com/FSanchesss/SanVr')}GitHub</button></div>
     <p class="hint">${esc(t('BetaVrHint'))}</p>`;
@@ -967,6 +1024,7 @@ function renderUpdate() {
   } else chip.hidden = true;
   if (page === 'news') renderRuntimeCard();
   if (page === 'profiles') renderInstalled();
+  if (hl.cards.length && !hl.loading) renderHighlights();
 }
 $('#updChip').addEventListener('click', (e) => runUpdate(e.currentTarget));
 
@@ -1119,32 +1177,164 @@ function wireCards(host) {
   $$('[data-url]', host).forEach((c) => c.addEventListener('click', () => call('open', { target: 'url', url: c.dataset.url })));
 }
 
-// Home: four cards at a time, the bars show which four and fill while they stay.
+// Home: "Destaques", big cards that pass by one at a time: where the runtimes in use stand (and what
+// changed in them), mods that testers saw working on the runtime in use, and tips about the launcher.
+const hl = { cards: [], tl: null, at: 0, modList: null, loading: false, shots: [], hover: false, moving: false };
+// A screenshot of the game (from the official page) behind a card that has no picture of its own.
+const shotBg = (i) => (hl.shots.length ? `background-image:url('shot/${hl.shots[i % hl.shots.length]}')` : bg(i + 5));
+const TIPS = [
+  { n: 1, icon: 's-diskette', go: () => go('saves') },
+  { n: 2, icon: 's-users-group-rounded', go: () => go('mp') },
+  { n: 3, icon: 'gamepad', go: () => toggleDetails(true) },
+  { n: 4, icon: 's-cpu-bolt', go: () => go('settings') },
+];
 async function loadHomeNews() {
-  try { await portwatchData(); } catch { $('#homeNews').innerHTML = `<div class="empty">${esc(t('NewsFail'))}</div>`; return; }
-  const h = news.home;
-  h.pages = Math.min(3, Math.ceil(news.portwatch.news.length / 4));
-  $('#newsBars').innerHTML = Array.from({ length: h.pages }, () => '<span><b></b></span>').join('');
-  showHomeNews(0);
+  if (hl.loading) return;
+  hl.loading = true;
+  renderHighlights();
+  // Both from PortWatch: the builds (Lab score, FPS) and the mod catalogue; the cards come without them too.
+  await Promise.allSettled([
+    portwatchData(),
+    (async () => { hl.shots = (await call('shots')).sort(() => Math.random() - .5).slice(0, 16); })(),
+    (async () => { if (!mods.list) hl.modList = (await call('portwatch.mods')).mods.filter((m) => m.category !== 'launchers' && !/launcher/i.test(m.name)); })(),
+  ]);
+  hl.loading = false;
+  renderHighlights();
 }
-function showHomeNews(p) {
-  const h = news.home, items = news.portwatch?.news || [];
-  if (!h.pages) return;
-  h.page = (p + h.pages) % h.pages;
+function runtimeCard(k, i) {
+  const on = k.id === curRuntime(), u = ups.items[k.id], b = buildOf(k.repo);
+  const tag = u?.available ? `<span class="hltag teal"><i data-icon="s-download"></i>${esc(t('HlUpdate'))}</span>`
+    : `<span class="hltag">${esc(t(on ? 'HlRuntime' : 'HlRuntimeOther'))}</span>`;
+  const line = u?.available ? tf('HlNew', u.local, u.remote) : u?.state === 'ok' ? tf('HlUpToDate', u.local) : (k.gpu || k.repo);
+  const news = (u?.commits || []).slice(0, 3).map((c) => `<li>${esc(c.title)}</li>`).join('');
+  const stats = b ? [[t('HlLab'), b.score ? (+b.score).toFixed(1) : '—'], [t('HlFps'), b.fps ? Math.round(b.fps) : '—'], [t('HlReports'), b.reports || '—']]
+    .map(([l, v]) => `<span><b>${esc(String(v))}</b><small>${esc(l)}</small></span>`).join('') : '';
+  const act = u?.available ? `<button class="pill pill-cyan" data-hl-upd="${esc(k.id)}"><i data-icon="s-download"></i>${esc(t('UpdBtn'))}</button>`
+    : `<button class="pill pill-white" data-hl-go="profiles">${esc(t('HlInstalls'))}</button>`;
+  // SanVr (the VR build) shows Jason and Lucia in Meta Quests, so the VR card reads as VR at a glance.
+  const pic = k.id === 'sanvr' ? "background-image:url('img/gtavr.jpg');background-position:74% 25%" : bg(i + 3);
+  return `<div class="hcard hrt"><span class="hpic" style="${pic}"></span>
+    <div class="hbody">${tag}<div class="hltitle">${esc(k.name)}</div><div class="hline">${esc(line)}</div>
+      ${news ? `<div class="hsub">${esc(t('HlWhatsNew'))}</div><ul class="hnews">${news}</ul>` : stats ? `<div class="hstats">${stats}</div>` : ''}
+      <div class="hlacts">${act}<button class="pill pill-ghost" data-url="${esc(k.url)}">${site(k.url)}GitHub</button></div></div></div>`;
+}
+function modCard(m, i) {
+  const g = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/?$/.exec(m.url || '');
+  const rt = kindName(curRuntime());
+  // The mod's own picture when its README has one; a screenshot of the game under it shows otherwise.
+  return `<div class="hcard hmod"><span class="hpic mod" style="${shotBg(i)}">${g ? `<img src="modimg/${g[1]}/${g[2]}" alt="" loading="lazy">` : ''}</span>
+    <div class="hbody"><span class="hltag pink"><i data-icon="s-box"></i>${esc(t('HlMod'))}</span><div class="hltitle">${esc(m.name)}</div>
+      <div class="hdesc">${esc(m.desc || '')}</div>
+      <div class="hmeta">${m.works ? `<span class="ok"><i data-icon="s-check-circle"></i>${esc(tf('HlWorks', rt))}</span>` : ''}${m.likes ? `<span><i data-icon="s-heart"></i>${esc(tf('HlLikes', m.likes))}</span>` : ''}</div>
+      <div class="hlacts"><button class="pill pill-white" data-hl-mod="${esc(m.name)}">${esc(t('HlSeeMod'))}</button><button class="pill pill-ghost" data-url="${esc(m.url)}">${site(m.url)}GitHub</button></div></div></div>`;
+}
+function tipCard(tp, i) {
+  return `<div class="hcard htip"><span class="hpic" style="${shotBg(i + 7)}"></span><span class="hico"><i data-icon="${tp.icon}"></i></span>
+    <div class="hbody"><span class="hltag peach"><i data-icon="s-info-circle"></i>${esc(t('HlTip'))}</span><div class="hltitle">${esc(t('Tip' + tp.n + 'T'))}</div>
+      <div class="hdesc">${esc(t('Tip' + tp.n + 'D'))}</div>
+      <div class="hlacts"><button class="pill pill-white" data-hl-tip="${tp.n}">${esc(t('Tip' + tp.n + 'B'))}</button></div></div></div>`;
+}
+function renderHighlights() {
   const host = $('#homeNews');
-  const put = () => {
-    host.innerHTML = items.slice(h.page * 4, h.page * 4 + 4).map((n, i) => newsCard(n, h.page * 4 + i)).join('');
-    wireCards(host);
-    gsap.fromTo(host.children, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: .45, stagger: .06, ease: 'power3.out' });
-  };
-  if (host.children.length) gsap.to(host.children, { opacity: 0, y: -8, duration: .2, stagger: .03, onComplete: put }); else put();
-  $$('#newsBars b').forEach((b, i) => gsap.set(b, { width: i < h.page ? '100%' : '0%' }));
-  h.tl?.kill();
-  if (h.pages > 1) h.tl = gsap.to($$('#newsBars b')[h.page], { width: '100%', duration: 9, ease: 'none', onComplete: () => showHomeNews(h.page + 1) });
+  const kinds = installedKinds().sort((a, b) => (b.id === curRuntime()) - (a.id === curRuntime()));
+  const list = (mods.list || hl.modList || []).filter((m) => m.repo);
+  const featured = [...list].sort((a, b) => b.works - a.works || b.likes - a.likes).slice(0, 4);
+  // Interleaved: the runtime in use first, then a mod, a tip, and so on.
+  const rts = kinds.map((k, i) => runtimeCard(k, i)), md = featured.map((m, i) => modCard(m, i)), tp = TIPS.map((x, i) => tipCard(x, i));
+  const cards = [];
+  for (let i = 0; i < Math.max(rts.length, md.length, tp.length); i++) cards.push(rts[i], md[i], tp[i]);
+  hl.cards = cards.filter(Boolean);
+  host.classList.add('htrack');
+  host.innerHTML = hl.cards.join('');
+  wireCards(host);
+  $$('.hpic.mod img', host).forEach((img) => img.addEventListener('error', () => { img.hidden = true; }));
+  $$('[data-hl-upd]', host).forEach((b) => b.addEventListener('click', (e) => runUpdate(e.currentTarget, b.dataset.hlUpd)));
+  $$('[data-hl-go]', host).forEach((b) => b.addEventListener('click', () => go(b.dataset.hlGo)));
+  $$('[data-hl-tip]', host).forEach((b) => b.addEventListener('click', () => TIPS.find((x) => x.n === +b.dataset.hlTip)?.go()));
+  $$('[data-hl-mod]', host).forEach((b) => b.addEventListener('click', () => {
+    go('mods');
+    setTimeout(() => { const q = $('#modSearch'); q.value = b.dataset.hlMod; q.dispatchEvent(new Event('input')); }, 260);
+  }));
+  $('#newsBars').innerHTML = hl.cards.map(() => '<span><b></b></span>').join('');
+  hl.at = 0;
+  gsap.fromTo(host.children, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: .5, stagger: .07, ease: 'power3.out' });
+  stepHighlights();
 }
-$('#homeNews').addEventListener('mouseenter', () => news.home.tl?.pause());
-$('#homeNews').addEventListener('mouseleave', () => news.home.tl?.resume());
-$('#newsBars').addEventListener('click', (e) => { const i = [...$('#newsBars').children].indexOf(e.target.closest('span')); if (i >= 0) showHomeNews(i); });
+// One card slides out to the left and goes to the back of the row; the bar under it fills while it waits.
+// The row can also be dragged (or scrolled sideways) to the next or the previous card at once.
+function hlBars() { $$('#newsBars b').forEach((b, i) => gsap.set(b, { width: i < hl.at ? '100%' : '0%' })); }
+function stepHighlights() {
+  const n = hl.cards.length;
+  hl.tl?.kill();
+  if (!n) return;
+  hlBars();
+  hl.tl = gsap.timeline()
+    .to($$('#newsBars b')[hl.at], { width: '100%', duration: 7, ease: 'none' })
+    .add(() => hlShift(1));
+  if (hl.hover) hl.tl.pause();
+}
+const hlStep = () => { const c = $('#homeNews').firstElementChild; return c ? c.getBoundingClientRect().width + (parseFloat(getComputedStyle($('#homeNews')).columnGap) || 14) : 0; };
+// dir 1: the first card leaves to the left; -1: the last card comes back in from the left. `from`: where a drag let go.
+function hlShift(dir, from = 0) {
+  const host = $('#homeNews'), n = hl.cards.length, w = hlStep();
+  hl.tl?.kill();
+  if (n < 2 || !w) return stepHighlights();
+  hl.moving = true;
+  const done = () => { hl.moving = false; hl.at = (hl.at + dir + n) % n; stepHighlights(); };
+  if (dir > 0) {
+    gsap.fromTo(host.children, { x: from }, { x: -w, duration: from ? .45 : .8, ease: 'power3.inOut', onComplete: () => {
+      gsap.set(host.children, { x: 0 });
+      host.appendChild(host.firstElementChild);
+      done();
+    } });
+  } else {
+    host.prepend(host.lastElementChild);
+    gsap.fromTo(host.children, { x: -w + from }, { x: 0, duration: from ? .45 : .8, ease: 'power3.inOut', onComplete: done });
+  }
+}
+(() => {
+  const host = $('#homeNews');
+  let drag = null, moved = false;
+  host.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || hl.moving || hl.cards.length < 2) return;
+    drag = { x: e.clientX, dx: 0, id: e.pointerId };
+    moved = false;
+  });
+  host.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag.dx = e.clientX - drag.x;
+    if (!moved && Math.abs(drag.dx) > 6) { moved = true; hl.tl?.pause(); try { host.setPointerCapture(drag.id); } catch { } host.classList.add('dragging'); }
+    if (!moved) return;
+    // The last card is not ready to the left of the first: pulling right stretches less.
+    gsap.set(host.children, { x: drag.dx > 0 ? drag.dx * .45 : drag.dx });
+  });
+  const end = () => {
+    if (!drag) return;
+    const dx = drag.dx;
+    drag = null;
+    host.classList.remove('dragging');
+    if (!moved) return;
+    if (dx < -60) hlShift(1, dx);
+    else if (dx > 60) hlShift(-1, dx * .45);
+    else gsap.to(host.children, { x: 0, duration: .35, ease: 'power3.out', onComplete: () => hl.tl?.resume() });
+  };
+  host.addEventListener('pointerup', end);
+  host.addEventListener('pointercancel', end);
+  // A drag is not a click on the card's buttons.
+  host.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+  host.addEventListener('dragstart', (e) => e.preventDefault());
+  // A sideways scroll (touchpad, Shift+wheel) turns one card.
+  let wheelAt = 0;
+  host.addEventListener('wheel', (e) => {
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
+    if (Math.abs(d) < 12 || hl.moving || performance.now() - wheelAt < 500) return;
+    e.preventDefault();
+    wheelAt = performance.now();
+    hlShift(d > 0 ? 1 : -1);
+  }, { passive: false });
+})();
+$('#homeNews').addEventListener('mouseenter', () => { hl.hover = true; hl.tl?.pause(); });
+$('#homeNews').addEventListener('mouseleave', () => { hl.hover = false; hl.tl?.resume(); });
 
 async function loadNews() {
   renderRuntimeCard();
@@ -1783,7 +1973,7 @@ handlers['art.added'] = (entry) => {
   const had = art.list.length;
   artAdded(entry);
   if (had < 8) {
-    if (news.home.pages) showHomeNews(news.home.page);
+    if (hl.cards.length && !hl.loading) renderHighlights();
     if (page === 'saves') renderSaves();
   }
 };

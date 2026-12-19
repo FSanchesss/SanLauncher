@@ -92,5 +92,5 @@ The result is one self-contained `dist/SanLauncher.exe` (Windows 10/11 x64, noth
 - Runtimes, not included: [VODKA](https://github.com/skuza-oss/vodka), [larp](https://github.com/gamingwithhomie/larp) and VIctory (all GPL-3.0).
 - Lists of builds and mods: [PortWatch](https://portwatch-vi.xyz).
 - Xbox cloud save protocol: a C# port of [ardax12/xbox-cloud-save-downloader](https://github.com/ardax12/xbox-cloud-save-downloader) (MIT).
-- Animations: [GSAP](https://gsap.com) (Standard no-charge license). QR codes: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT). UI host: Microsoft Edge WebView2.
+- Animations: [GSAP](https://gsap.com) (Standard no-charge license) and [Liquid Glass UI](https://github.com/bilalgursen/liquid-glass) (MIT). QR codes: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT). UI host: Microsoft Edge WebView2.
 - See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). SanLauncher is MIT licensed, see [LICENSE](LICENSE).

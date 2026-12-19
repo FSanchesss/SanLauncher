@@ -256,7 +256,9 @@ public static class Runtime
                 foreach (var (_, b) in all)
                 {
                     var repo = (string?)b?["repo"];
-                    if (string.IsNullOrEmpty(repo)) continue;
+                    // Only GitHub's owner/name: a build hosted elsewhere (PengVIn on Radicle, "rad:...@node") has no
+                    // GitHub page to open or clone, and its address has no "/" to split.
+                    if (string.IsNullOrEmpty(repo) || repo.Split('/').Length != 2 || repo.Contains(':')) continue;
                     var vendors = b?["byVendor"] is JsonObject v ? string.Join(" · ", v.Select(x => x.Key)) : "";
                     lab[repo] = (Num(b?["lab"]?["score"]), Num(b?["gta"]?["fps"]), (bool?)b?["lab"]?["playable"] == true, vendors, (int?)b?["reports"] ?? 0);
                 }

@@ -1,0 +1,7 @@
+/* Only Tailwind's theme variables and the utilities the glass components use: no preflight (it would reset the launcher's own styles). */
+@import "tailwindcss/theme";
+@import "tailwindcss/utilities" source(none);
+@source "./upstream/src/components/liquid-glass/glass-action-button.tsx";
+@source "./upstream/src/components/liquid-glass/glass-layer.tsx";
+@source "./upstream/src/components/liquid-glass/glass-sweep.ts";
+@custom-variant dark (&:where(.sg-dark, .sg-dark *));

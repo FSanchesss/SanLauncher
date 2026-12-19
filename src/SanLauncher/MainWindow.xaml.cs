@@ -108,6 +108,25 @@ public partial class MainWindow : Window
                 });
                 return;
             }
+            // /shot/NAME: one of the game's screenshots from the official page, fetched once and kept.
+            if (path.StartsWith("shot/"))
+            {
+                var name = path["shot/".Length..];
+                var deferral = e.GetDeferral();
+                _ = Task.Run(async () =>
+                {
+                    var file = await ShotService.GetAsync(name);
+                    var bytes = file != null ? await File.ReadAllBytesAsync(file) : null;
+                    Dispatcher.Invoke(() =>
+                    {
+                        e.Response = bytes != null
+                            ? core.Environment.CreateWebResourceResponse(new MemoryStream(bytes), 200, "OK", "Content-Type: image/jpeg\r\nCache-Control: max-age=604800")
+                            : core.Environment.CreateWebResourceResponse(null, 404, "Not Found", "");
+                        deferral.Complete();
+                    });
+                });
+                return;
+            }
             // /modimg/owner/repo: the picture of a mod from its GitHub README, fetched once and kept.
             if (path.StartsWith("modimg/"))
             {
@@ -221,6 +240,7 @@ public partial class MainWindow : Window
         {
             case "init": return Init();
             case "art.fetch": _ = FetchArtAsync(); return null;
+            case "shots": return await ShotService.ListAsync(_life.Token);
             case "log": Log.Write("ui: " + (string?)a["text"]); return null;
             case "state": return State();
             case "win": Window((string?)a["action"] ?? ""); return null;
@@ -272,6 +292,8 @@ public partial class MainWindow : Window
                 }
                 return Profiles();
             }
+
+            case "game.console": return GameConsole.Show(_game);
 
             case "play":
                 await GameRunner.PrepareAsync(_s, (text) => Dispatcher.Invoke(() => Push("play.progress", new { text })), _life.Token);
@@ -763,6 +785,8 @@ public partial class MainWindow : Window
     {
         var p = _s.Current;
         var game = GameRunner.Start(_s, p, preload, coop);
+        _game = game;
+        _ = GameConsole.HideAsync(game, _life.Token);
         p.LastPlayed = DateTime.Now;
         if (preload) p.ShaderKey = p.ShaderKeyNow;
         _s.Save();
@@ -770,8 +794,10 @@ public partial class MainWindow : Window
         // Each story save written during this session gets a picture of the game window (not the co-op copy's).
         SaveShots.Taken = (name) => Push("saves.shot", new { name });
         if (!coop) SaveShots.Start(_s, game);
-        if (_s.MinimizeOnPlay) WindowState = WindowState.Minimized;
+        // The loading screen stays until the game's own window is up; only then does the launcher step aside.
+        _ = WatchGameWindow(game);
         await game.WaitForExitAsync();
+        _game = null;
         SaveShots.Stop();
         int code = 0;
         try { code = game.ExitCode; } catch { }
@@ -782,6 +808,25 @@ public partial class MainWindow : Window
         var changed = kind.IsLarp ? LarpSync.ReadBack(_s, p) : kind.PlayCommand && F1Sync.ReadBack(p);
         if (changed) _s.Save();
         Push("game.exit", new { code, state = State(), f1Changed = changed, profiles = _s.Shown, selected = _s.Current.Id });
+    }
+
+    Process? _game;
+
+    async Task WatchGameWindow(Process game)
+    {
+        var started = DateTime.Now;
+        while (!_life.IsCancellationRequested)
+        {
+            try { if (game.HasExited) return; } catch { return; }
+            var h = await Task.Run(() => GameConsole.GameWindow(game));
+            if (h != IntPtr.Zero)
+            {
+                Push("game.window", new { seconds = (int)(DateTime.Now - started).TotalSeconds });
+                if (_s.MinimizeOnPlay) WindowState = WindowState.Minimized;
+                return;
+            }
+            try { await Task.Delay(400, _life.Token); } catch { return; }
+        }
     }
 
     // ================= saves =================

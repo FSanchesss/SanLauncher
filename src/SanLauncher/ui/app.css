@@ -635,3 +635,103 @@ html.glass .drawer { background: rgba(5, 7, 9, .4); }
 
 /* Settings: test versions (pre-releases), offered only here */
 .pre-row { display: flex; align-items: center; gap: 12px; min-height: 42px; }
+
+/* ---------- home: Destaques (big cards passing by) ---------- */
+.ncards.htrack { display: flex; gap: 14px; overflow: hidden; border-radius: 16px; }
+.hcard { position: relative; flex: 0 0 calc((100% - 14px) / 2.25); min-width: 0; border-radius: 16px; overflow: hidden; background: var(--card); border: 1px solid var(--edge); display: flex; }
+.hcard .hpic { position: absolute; top: 0; right: 0; bottom: 0; width: 48%; background: var(--thumb) center 30% / cover no-repeat; -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 55%); mask-image: linear-gradient(90deg, transparent 0%, #000 55%); transition: transform .8s; }
+.hcard:hover .hpic { transform: scale(1.04); }
+.hcard .hpic.mod { display: grid; place-items: center; background: linear-gradient(135deg, #2a1f33, #14202a); }
+.hcard .hpic.mod b { font-size: 46px; font-weight: 700; color: rgba(255,255,255,.18); }
+.hcard .hpic.mod img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hcard .hico { position: absolute; right: 26px; top: 50%; translate: 0 -50%; width: 96px; height: 96px; border-radius: 28px; display: grid; place-items: center; color: #FFC79A; background: radial-gradient(circle at 30% 25%, rgba(255,199,154,.22), rgba(255,199,154,.05)); border: 1px solid rgba(255,199,154,.16); }
+.hcard .hico i { width: 44px; height: 44px; }
+.hbody { position: relative; z-index: 1; width: 64%; padding: 18px 20px 16px; display: flex; flex-direction: column; gap: 7px; min-height: 0; }
+.htip .hbody { width: 70%; }
+.hltag { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--accent); }
+.hltag i { width: 14px; height: 14px; }
+.hltag.teal { color: #7BE3C9; } .hltag.pink { color: #FF9FD0; } .hltag.peach { color: #FFC79A; }
+.hltitle { font-size: 21px; font-weight: 700; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hline { font-size: 13px; color: var(--soft); }
+.hdesc { font-size: 13px; color: var(--dim); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.hsub { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; margin-top: 4px; }
+.hnews { margin: 0; padding-left: 16px; font-size: 12.5px; color: var(--soft); display: flex; flex-direction: column; gap: 3px; }
+.hnews li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hstats { display: flex; gap: 18px; margin-top: 6px; }
+.hstats span { display: flex; flex-direction: column; }
+.hstats b { font-size: 20px; font-weight: 700; }
+.hstats small { font-size: 11px; color: var(--dim); }
+.hmeta { display: flex; gap: 14px; font-size: 12px; color: var(--dim); }
+.hmeta span { display: inline-flex; align-items: center; gap: 5px; }
+.hmeta span.ok { color: #7BE3C9; }
+.hmeta i { width: 14px; height: 14px; }
+.hcard .hlacts { margin-top: auto; display: flex; gap: 8px; padding-top: 8px; }
+.nshead .bars span { width: 18px; }
+
+/* ---------- loading screen while the game opens (in place of the runtime's console) ---------- */
+.gload { position: fixed; inset: var(--tb) 0 0 0; z-index: 80; overflow: hidden; background: #050608; display: grid; place-items: center; }
+.gload .gl-art { position: absolute; inset: -4%; background: center / cover no-repeat; filter: blur(2px) saturate(1.1); opacity: .5; }
+.gload .gl-shade { position: absolute; inset: 0; background: radial-gradient(60% 55% at 50% 45%, rgba(5,6,8,.35), rgba(5,6,8,.92) 100%), linear-gradient(0deg, rgba(5,6,8,.95), transparent 45%); }
+.gload .gl-center { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: -30px; }
+.gload .gl-logo { width: 300px; height: 300px; mix-blend-mode: screen; filter: drop-shadow(0 10px 40px rgba(255,80,170,.25)); }
+.gload .gl-title { font-size: 22px; font-weight: 700; letter-spacing: .02em; }
+.gload .gl-bar { position: relative; width: 320px; height: 4px; border-radius: 4px; background: rgba(255,255,255,.1); overflow: hidden; }
+.gload .gl-bar b { position: absolute; top: 0; bottom: 0; left: 0; width: 0; border-radius: 4px; background: linear-gradient(90deg, #FF7AC6, #FFB36B, #8AF1FD); }
+.gload .gl-step { font-size: 13px; color: var(--soft); min-height: 18px; text-align: center; max-width: 520px; }
+.gload .gl-foot { position: absolute; left: 28px; right: 28px; bottom: 22px; display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--dim); }
+.gload .gl-foot .grow { flex: 1; }
+.gload .gl-tip { position: absolute; left: 50%; bottom: 64px; translate: -50% 0; max-width: 560px; text-align: center; font-size: 13px; color: var(--dim); }
+.gload .gl-tip b { color: #FFC79A; font-weight: 600; margin-right: 6px; }
+.gload.slow #glConsole { color: var(--accent); }
+.hbody { width: 68%; }
+.hcard .hlacts .pill { flex: none; }
+.hcard .hlacts { flex-wrap: nowrap; }
+
+/* screenshots behind the cards without a picture of their own */
+.hcard .hpic.mod { background: var(--thumb) center / cover no-repeat; }
+.htip .hpic { width: 56%; }
+.hcard .hico { z-index: 1; background: rgba(10,12,15,.55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-color: rgba(255,199,154,.28); }
+
+/* VR: Jason and Lucia in Meta Quests, so it is clear at a glance what the mode is */
+.vr-hero { position: relative; height: 170px; border-radius: 16px; overflow: hidden; margin: 8px 0 4px; background: url('img/gtavr.jpg') center 28% / cover no-repeat; border: 1px solid var(--edge); }
+.vr-hero::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8,10,14,.92) 0%, rgba(8,10,14,.6) 42%, rgba(8,10,14,0) 72%); }
+.vr-hero-text { position: absolute; left: 20px; top: 0; bottom: 0; width: 48%; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+.vr-hero-text b { font-size: 19px; font-weight: 700; }
+.vr-hero-text > span:last-child { font-size: 12.5px; color: var(--soft); line-height: 1.45; }
+.vr-thumb { flex: none; width: 96px; height: 54px; border-radius: 10px; background: url('img/gtavr.jpg') center 25% / cover no-repeat; border: 1px solid var(--edge); }
+.beta-box .vr-thumb { width: 76px; height: 43px; }
+.vr-row { padding: 8px 10px; border-radius: 14px; background: rgba(138,241,253,.04); border: 1px solid rgba(138,241,253,.14); }
+.htip .hico { top: auto; bottom: 16px; right: 16px; translate: none; width: 64px; height: 64px; border-radius: 20px; }
+.htip .hico i { width: 30px; height: 30px; }
+
+/* Small windows: the title and the buttons always fit whole; the description gives way first, then the rest. */
+.hcard { container-type: size; }
+.hbody > * { flex-shrink: 0; }
+.hbody > .hdesc, .hbody > .hnews { flex-shrink: 1; min-height: 0; }
+.hltitle { overflow-wrap: anywhere; }
+.hmeta span { white-space: nowrap; }
+.hmeta { flex-wrap: wrap; row-gap: 4px; }
+#homeNews.dragging { cursor: grabbing; }
+#homeNews.dragging * { pointer-events: none; }
+@container (max-height: 215px) {
+  .hbody { padding: 14px 16px 12px; gap: 5px; }
+  .hltitle { font-size: 18px; -webkit-line-clamp: 1; }
+  .hdesc { -webkit-line-clamp: 2; }
+  .hnews li:nth-child(n+3) { display: none; }
+}
+@container (max-height: 185px) {
+  .hdesc, .hsub, .hnews, .hstats { display: none; }
+}
+@container (max-height: 160px) {
+  .hmeta, .hline { display: none; }
+  .hltag { font-size: 10px; }
+}
+@container (max-width: 340px) {
+  .hbody, .htip .hbody { width: 100%; }
+  .hcard .hpic { width: 100%; opacity: .32; }
+  .htip .hico { display: none; }
+}
+@media (max-width: 1150px) { .hcard { flex-basis: calc((100% - 14px) / 1.7); } }
+/* The hero gives up height first in short windows, so the Destaques row keeps room for whole cards. */
+.hero { height: clamp(220px, calc(100vh - 440px), 360px); }
+.homegrid { min-height: 170px; }

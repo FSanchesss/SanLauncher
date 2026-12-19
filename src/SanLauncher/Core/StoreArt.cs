@@ -38,7 +38,9 @@ static class StoreArt
 
     public static Task<string?> GetAsync(string id)
     {
-        if (!Known.Contains(id)) return Task.FromResult<string?>(null);
+        // ID-LOGO: the product's logo (the game's title on black), for the screen shown while the game opens.
+        var logo = id.EndsWith("-LOGO", StringComparison.OrdinalIgnoreCase);
+        if (!Known.Contains(logo ? id[..^5] : id)) return Task.FromResult<string?>(null);
         var file = Path.Combine(Dir, id.ToUpperInvariant() + ".jpg");
         if (File.Exists(file)) return Task.FromResult<string?>(file);
         return Pending.GetOrAdd(id.ToUpperInvariant(), _ => Task.Run(() => FetchAsync(id.ToUpperInvariant(), file)));
@@ -48,12 +50,14 @@ static class StoreArt
     {
         try
         {
-            var j = JsonNode.Parse(await Http.GetStringAsync($"https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds={id}&market=US&languages=en-us"));
+            var logo = id.EndsWith("-LOGO");
+            var j = JsonNode.Parse(await Http.GetStringAsync($"https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds={(logo ? id[..^5] : id)}&market=US&languages=en-us"));
             var images = j?["Products"]?[0]?["LocalizedProperties"]?[0]?["Images"]?.AsArray();
-            var uri = images?.FirstOrDefault(i => (string?)i?["ImagePurpose"] == "Poster")?["Uri"]?.ToString()
+            var uri = logo ? images?.FirstOrDefault(i => (string?)i?["ImagePurpose"] == "Logo")?["Uri"]?.ToString()
+                   : images?.FirstOrDefault(i => (string?)i?["ImagePurpose"] == "Poster")?["Uri"]?.ToString()
                    ?? images?.FirstOrDefault(i => (string?)i?["ImagePurpose"] == "BoxArt")?["Uri"]?.ToString();
             if (uri == null || !uri.StartsWith("//store-images.s-microsoft.com/")) return null;
-            var bytes = await Http.GetByteArrayAsync("https:" + uri + "?w=360&h=540&q=85&format=jpg");
+            var bytes = await Http.GetByteArrayAsync("https:" + uri + (logo ? "?w=600&h=600&q=92&format=jpg" : "?w=360&h=540&q=85&format=jpg"));
             if (bytes.Length < 4 || bytes[0] != 0xFF || bytes[1] != 0xD8) return null;
             await File.WriteAllBytesAsync(file, bytes);
             return file;

@@ -43,6 +43,14 @@ follows VIctory's `crates/victory-hle/src/modules/xgamesave.rs`.
 `src/SanLauncher/ui/vendor/gsap.min.js` is GSAP 3.15.1 by GreenSock (now part of Webflow), used for
 the UI's animations under GSAP's "Standard 'no charge' license": https://gsap.com/standard-license
 
+## Liquid Glass UI
+
+`src/SanLauncher/ui/vendor/liquid-glass.js` and `liquid-glass.css` are built from Liquid Glass UI by
+Bilal Abdullah Gürşen, MIT license (https://github.com/bilalgursen/liquid-glass), commit eb79ea7, with
+React and React DOM by Meta (MIT) and Tailwind CSS utilities (MIT) inside. How to rebuild them:
+`tools/liquid-glass/README.md`. The page wave of its `glass-sweep.ts` includes Jakub Antalik's
+Distortion Waves (MIT) and an effect ported from glimm (glimm.dev, MIT, Noman Ijaz), as credited there.
+
 ## QR Code Generator
 
 `src/SanLauncher/ui/vendor/qrcode.js` is qrcode-generator 1.4.4 by Kazuhiko Arase, MIT license

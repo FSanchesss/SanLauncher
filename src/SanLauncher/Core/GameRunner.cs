@@ -187,7 +187,7 @@ public static class GameRunner
         return keys ? "keys" : "gamepad";
     }
 
-    /// <summary>Starts the game in its own console window (VIctory asks its one-time questions there).</summary>
+    /// <summary>Starts the game with its console window hidden (VIctory asks its one-time questions there: "Show console" on the loading screen).</summary>
     public static Process Start(Settings s, Profile p, bool preload = false, bool coop = false)
     {
         if (!Paths.GameDirOk(s.GameDir)) throw new InvalidOperationException(L.T("InvalidGame"));
@@ -205,6 +205,8 @@ public static class GameRunner
         {
             UseShellExecute = false,
             CreateNoWindow = false,
+            // The console starts hidden: SanLauncher shows its own loading screen, and "Show console" brings it back.
+            WindowStyle = ProcessWindowStyle.Hidden,
             WorkingDirectory = Path.GetDirectoryName(s.VictoryExe)!,
         };
         foreach (var arg in Arguments(s, p)) psi.ArgumentList.Add(arg);

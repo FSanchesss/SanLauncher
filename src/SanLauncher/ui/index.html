@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'">
   <title>SanLauncher</title>
+  <link rel="stylesheet" href="vendor/liquid-glass.css">
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -100,8 +101,8 @@
             <div class="newsstrip">
               <div class="nshead">
                 <div class="bars" id="newsBars"></div>
-                <span data-t="HNews"></span>
-                <button class="link" id="allNews"><span data-t="HAllNews"></span><i data-icon="s-arrow-right-up"></i></button>
+                <span data-t="HHighlights"></span>
+                <button class="link" id="allNews"><span data-t="HAllMods"></span><i data-icon="s-arrow-right-up"></i></button>
               </div>
               <div class="ncards" id="homeNews"></div>
             </div>
@@ -173,7 +174,7 @@
                   <div class="hint" data-t="SeriesSDlssHint"></div>
                   <label data-t="FpsCap"></label>
                   <div class="range"><input type="range" id="pFps" min="20" max="120" step="5"><output id="pFpsOut"></output></div>
-                  <div class="toggle-row"><button class="toggle" id="pVr"></button><span data-t="VrToggle"></span></div>
+                  <div class="toggle-row vr-row"><span class="vr-thumb"></span><button class="toggle" id="pVr"></button><span data-t="VrToggle"></span></div>
                   <div class="toggle-row"><button class="toggle" id="pFrameGen"></button><span data-t="FrameGen"></span></div>
                   <div class="fgopts" id="fgOpts">
                     <div class="seg" id="pFgX"><button data-v="2">2×</button><button data-v="3">3×</button><button data-v="4">4×</button><button data-v="5">5×</button><button data-v="6">6×</button></div>
@@ -289,7 +290,7 @@
               <button class="link small" id="coopSaves" hidden><i data-icon="s-folder"></i><span data-t="CoopSaves"></span></button>
               <button class="link small" id="coopFolder"><i data-icon="s-folder"></i><span data-t="CoopFromFolder"></span></button>
               <button class="pill pill-ghost" id="coopInstall"><i data-icon="s-download-minimalistic"></i><span id="coopInstallLabel" data-t="CoopInstall"></span></button>
-              <button class="pill pill-cyan" id="coopPlay" hidden><i data-icon="s-gamepad"></i><span data-t="CoopPlay"></span></button>
+              <button class="pill pill-cyan" id="coopPlay" hidden><i data-icon="gamepad"></i><span data-t="CoopPlay"></span></button>
             </div>
             <p class="dim small" data-t="CoopText"></p>
             <ol class="coop-how small">
@@ -441,6 +442,7 @@
             <div class="toggle-row"><button class="toggle" id="sMin"></button><span data-t="CloseOnPlay"></span></div>
             <div class="toggle-row"><button class="toggle" id="sGlass"></button><span data-t="GlassFx"></span></div>
             <label class="beta-label"><span data-t="BetaTitle"></span> <span class="tag teal">BETA</span></label>
+            <div class="vr-hero"><div class="vr-hero-text"><span class="hltag"><i data-icon="gamepad"></i>VR · BETA</span><b data-t="VrHeroT"></b><span data-t="VrHeroD"></span></div></div>
             <div class="toggle-row"><button class="toggle" id="sBeta"></button><span data-t="BetaVr"></span></div>
             <div class="beta-box" id="betaBox" hidden></div>
             <label class="beta-label"><span data-t="PreTitle"></span> <span class="tag teal">PRE-RELEASE</span></label>
@@ -461,7 +463,7 @@
   </div>
 
   <footer id="pad">
-    <div class="padstate" id="padState" hidden><i data-icon="s-gamepad"></i><span data-t="PadOn"></span></div>
+    <div class="padstate" id="padState" hidden><i data-icon="gamepad"></i><span data-t="PadOn"></span></div>
     <div class="prompts" id="prompts" hidden>
       <span class="prompt-hint" id="promptPages"><b class="bumper">LB</b><b class="bumper">RB</b><span data-t="Pages"></span></span>
       <button class="prompt" id="promptPlay"><span data-t="HPlay"></span><b>A</b></button>
@@ -470,6 +472,19 @@
   </footer>
 
   <div class="tip" id="tip"></div>
+  <!-- While the game opens: in place of the runtime's console, which stays hidden unless asked for -->
+  <div class="gload" id="gameLoad" hidden>
+    <div class="gl-art" id="glArt"></div>
+    <div class="gl-shade"></div>
+    <div class="gl-center">
+      <img class="gl-logo" id="glLogo" src="storeimg/9NL3WWNZLZZN-LOGO" alt="">
+      <div class="gl-title" id="glTitle"></div>
+      <div class="gl-bar"><b id="glBar"></b></div>
+      <div class="gl-step" id="glStep"></div>
+    </div>
+    <div class="gl-tip" id="glTip"></div>
+    <div class="gl-foot"><span id="glRt"></span><span class="grow"></span><button class="link small" id="glConsole"><span data-t="LoadConsole"></span></button></div>
+  </div>
   <div class="toast" id="toast"></div>
   <div class="modal" id="modal" hidden>
     <div class="modal-box">
@@ -503,5 +518,7 @@
   <script src="icons.js"></script>
   <script src="vendor/qrcode.js"></script>
   <script src="app.js"></script>
+  <script src="vendor/liquid-glass.js"></script>
+  <script src="liquid.js"></script>
 </body>
 </html>
