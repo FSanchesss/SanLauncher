@@ -995,6 +995,8 @@ $('#saveSettings').addEventListener('click', (e) => run(e.currentTarget, async (
     officialArt: $('#sArt').classList.contains('on'), minimize: $('#sMin').classList.contains('on'), glass: $('#sGlass').classList.contains('on'), lang: segGet('sLang'), runtime: segGet('sRuntime'), larpCache: $('#sLarpCache').value,
   });
   const artChanged = JSON.stringify(init.art) !== JSON.stringify(app.art);
+  // A new language: much of the page (cards, lists, Destaques) was drawn in the old one, so the page starts again.
+  if ((init.lang === 'pt' ? 'pt-BR' : 'en') !== document.documentElement.lang) return relang('settings');
   load(init);
   editing = null;
   if (artChanged) setArt(init.art);
@@ -1949,6 +1951,12 @@ $('#modFilter').addEventListener('click', (e) => {
 $('#modSearch').addEventListener('input', (e) => { mods.q = e.target.value.trim().toLowerCase(); renderMods(); });
 
 // ---------------- start ----------------
+// Starts the page again in the language just saved (the setup, if still needed, opens again by itself).
+function relang(page) {
+  const q = new URLSearchParams(location.search);
+  if (page) q.set('page', page);
+  location.replace(location.pathname + (q.toString() ? '?' + q : ''));
+}
 function load(init) {
   S = init.strings;
   app = { ...app, ...init };
@@ -2050,7 +2058,9 @@ function renderSetup(dir = 0) {
     $('#setupLang').addEventListener('click', async (e) => {
       const b = e.target.closest('button');
       if (!b) return;
-      load(await call('setup.lang', { lang: b.dataset.v }));
+      const init = await call('setup.lang', { lang: b.dataset.v });
+      if ((init.lang === 'pt' ? 'pt-BR' : 'en') !== document.documentElement.lang) return relang();
+      load(init);
       renderSetup();
     });
   } else if (name === 'game') {
