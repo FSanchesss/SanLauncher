@@ -138,6 +138,80 @@ public static class GameRunner
         }
     }
 
+    /// <summary>Does this runtime prepare its shaders before a start (VIctory's `play --preload`, VODKA's `prepare-shaders`)?</summary>
+    public static bool CanPreload(Settings s) => KindOf(s).IsVodka || Runtime.Kind(s.Runtime).PlayCommand;
+
+    /// <summary>
+    /// What the prepared shaders depend on. VIctory: the installation's picture settings. VODKA: its own
+    /// build, the game's build and the console (its pipeline cache is keyed by these), so an update asks again.
+    /// </summary>
+    public static string ShaderKey(Settings s, Profile p)
+    {
+        if (!KindOf(s).IsVodka) return p.ShaderKeyNow;
+        static string Stamp(string f) { var i = new FileInfo(f); return i.Exists ? $"{i.Length}:{i.LastWriteTimeUtc.Ticks}" : ""; }
+        return System.Text.Json.JsonSerializer.Serialize(new
+        {
+            vodka = Stamp(s.VictoryExe),
+            game = Stamp(Path.Combine(s.GameDir, Paths.GameExe)),
+            console = p.Console == "series-x" ? "series-x" : "series-s",
+        });
+    }
+
+    /// <summary>
+    /// VODKA: `prepare-shaders --pipelines`, as VODKA's own launcher runs it ("Full"): every shader is
+    /// translated and its D3D12 pipeline made before the game opens, so new places do not stutter the first time.
+    /// </summary>
+    public static async Task PrepareShadersAsync(Settings s, Profile p, Action<string> progress, CancellationToken ct)
+    {
+        if (!KindOf(s).IsVodka) return;
+        if (!Paths.GameDirOk(s.GameDir)) throw new InvalidOperationException(L.T("InvalidGame"));
+        if (!Paths.VictoryOk(s.VictoryExe)) throw new InvalidOperationException(L.T("InvalidVictory"));
+        if (IsRunning()) throw new InvalidOperationException(L.T("AlreadyRunning"));
+        EnsureAgility(s);
+        var psi = new ProcessStartInfo(s.VictoryExe)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            WorkingDirectory = Path.GetDirectoryName(s.VictoryExe)!,
+        };
+        foreach (var arg in new[] { "prepare-shaders", s.GameDir, "--console", p.Console == "series-x" ? "series-x" : "series-s", "--pipelines" })
+            psi.ArgumentList.Add(arg);
+        // The same folders and screen effects as the start (the cache key depends on them).
+        LarpSync.Write(s, p);
+        LarpEnvironment(s, p, psi.Environment);
+        progress(L.T("PreloadStart"));
+        using var proc = Process.Start(psi) ?? throw new InvalidOperationException(Path.GetFileName(s.VictoryExe) + " did not start");
+        string? last = null;
+        var gate = new object();
+        void Line(string? text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+            text = text.Trim();
+            Log.Write("prepare: " + text);
+            if (ShaderProgress(text) is var (done, total)) progress(L.F("PreloadPct", (int)(done * 100 / total)));
+            else lock (gate) last = text;
+        }
+        proc.OutputDataReceived += (_, e) => Line(e.Data);
+        proc.ErrorDataReceived += (_, e) => Line(e.Data);
+        proc.BeginOutputReadLine();
+        proc.BeginErrorReadLine();
+        try { await proc.WaitForExitAsync(ct); }
+        catch (OperationCanceledException) { try { proc.Kill(true); } catch { } throw; }
+        if (proc.ExitCode != 0) throw new InvalidOperationException(L.F("PreloadFailed", last ?? ("code " + proc.ExitCode)));
+    }
+
+    /// <summary>VODKA's progress lines: "PROGRESS 64/129" (or an older "programs 64 translated of 129").</summary>
+    static (long, long)? ShaderProgress(string text)
+    {
+        string a, b;
+        if (text.StartsWith("PROGRESS ") && text[9..].Split(' ')[0].Split('/') is [var x, var y]) (a, b) = (x, y);
+        else if (text.StartsWith("programs ") && text[9..].Split(" translated of ") is [var u, var v]) (a, b) = (u.Trim(), v.Trim().Split(' ')[0]);
+        else return null;
+        return long.TryParse(a, out var done) && long.TryParse(b, out var total) && total > 0 ? (Math.Min(done, total), total) : null;
+    }
+
     static void EnsureAgility(Settings s)
     {
         if (!Agility.Ready(Agility.Dir(s.VictoryExe))) throw new InvalidOperationException(L.T("LarpNoAgility"));

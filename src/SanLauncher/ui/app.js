@@ -961,6 +961,8 @@ function runtimeHint() {
   const vodkaSel = ['vodka', 'sanvr'].includes(sel) || kindOf(sel)?.opts === 'vodka';
   $('#xessBtn').hidden = !vodkaSel || !!rt.xess;
   $('#xessOk').hidden = !vodkaSel || !rt.xess;
+  // Shaders and pipelines prepared before the game opens: VIctory-NVIDIA (play --preload) and VODKA (prepare-shaders).
+  $('#preloadBtn').hidden = !(sel === 'nvidia' || vodkaSel);
   // Each runtime keeps its own executable and data folder.
   const s = app.settings || {};
   if (sel && sel !== runtimeHint.last) {
@@ -1024,7 +1026,8 @@ $('#xessBtn').addEventListener('click', async () => {
   b.disabled = false;
   runtimeHint();
 });
-$('#preloadBtn').addEventListener('click',() => call('victory.tool', { name: 'preload' }).catch((e) => toast(e.message, true)));
+// The preparation shows its progress on the Play button, so it runs from the Play page.
+$('#preloadBtn').addEventListener('click', () => { go('play'); setTimeout(() => play(true), 450); });
 $('#logsBtn').addEventListener('click', () => call('open', { target: 'logs' }));
 
 // ---------------- updates of the build in use: checked at start and every 30 minutes ----------------

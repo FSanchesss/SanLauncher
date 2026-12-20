@@ -588,7 +588,10 @@ public partial class MainWindow : Window
                 if (name == "preload")
                 {
                     // Preload with the selected installation's settings, then the game starts.
-                    await GameRunner.PrepareAsync(_s, (text) => Dispatcher.Invoke(() => Push("play.progress", new { text })), _life.Token);
+                    void Progress(string text) => Dispatcher.Invoke(() => Push("play.progress", new { text }));
+                    await GameRunner.PrepareAsync(_s, Progress, _life.Token);
+                    // VODKA prepares in its own step (prepare-shaders); VIctory does it inside `play --preload`.
+                    await GameRunner.PrepareShadersAsync(_s, _s.Current, Progress, _life.Token);
                     Play(preload: true);
                     return null;
                 }
@@ -685,7 +688,7 @@ public partial class MainWindow : Window
             running, ready,
             lastSave = last == null ? null : new { title = last.Title, when = last.Modified.ToString("dd/MM/yy · HH:mm"), ticks = last.Modified.Ticks },
             lastPlayed = p.LastPlayed == default ? null : p.LastPlayed.ToString("dd/MM/yy · HH:mm"),
-            shaders = ready && Runtime.Kind(_s.Runtime).PlayCommand && p.ShaderKey != p.ShaderKeyNow,
+            shaders = ready && GameRunner.CanPreload(_s) && p.ShaderKey != GameRunner.ShaderKey(_s, p),
         };
     }
 
@@ -792,7 +795,7 @@ public partial class MainWindow : Window
         _game = game;
         _ = GameConsole.HideAsync(game, _life.Token);
         p.LastPlayed = DateTime.Now;
-        if (preload) p.ShaderKey = p.ShaderKeyNow;
+        if (preload) p.ShaderKey = GameRunner.ShaderKey(_s, p);
         _s.Save();
         Push("game.start", new { coop });
         // Each story save written during this session gets a picture of the game window (not the co-op copy's).
