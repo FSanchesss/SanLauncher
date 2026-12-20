@@ -54,17 +54,6 @@ async function livepix() {
     return brl;
   };
   const [payments, messages] = [await all('payments'), await all('messages')];
-  if (!payments.length) {
-    // Nothing at all: say which account the keys belong to (yes/no only) and whether the wallet saw money.
-    try {
-      const a = await json('https://api.livepix.gg/v2/account', auth);
-      console.log(`livepix account is the launcher's (sanchesss): ${String(a.data?.username).toLowerCase() === 'sanchesss' ? 'yes' : 'no'}`);
-    } catch (e) { console.log('livepix account: ' + e.message.split(':').pop().trim().slice(0, 80)); }
-    try {
-      const w = await json('https://api.livepix.gg/v2/wallet/BRL/transactions?limit=100', auth);
-      console.log(`livepix wallet: ${(w.data || []).filter((t) => t.amount > 0).length} incoming`);
-    } catch (e) { console.log('livepix wallet: ' + e.message.split(':').pop().trim().slice(0, 80)); }
-  }
   return { payments, messages };
 }
 
@@ -118,16 +107,21 @@ let crypto = Array.isArray(prev.crypto) ? prev.crypto : [];
 try { crypto = await solana(crypto); } catch (e) { console.error('crypto skipped this run:', e.message); }
 
 const cents = (n) => Math.round(Number(n) || 0);
-const byRef = new Map(messages.map((m) => [m.reference, m]));
-// Per name: what it gave in all, for its tier. Message-less payments and crypto are anonymous, one supporter each.
+// A donation made on the LivePix page shows up as a message (with its amount), not as a payment: /payments only
+// lists payments that carry no message. So every message is a gift, plus each payment that has no message.
+const withMsg = new Set(messages.flatMap((m) => [m.reference, m.proof].filter(Boolean)));
+const gifts = [
+  ...messages.map((m) => ({ m, amount: m.amount, at: m.createdAt })),
+  ...payments.filter((p) => !withMsg.has(p.reference) && !withMsg.has(p.proof)).map((p) => ({ m: null, amount: p.amount, at: p.createdAt })),
+];
+// Per name: what it gave in all, for its tier. Gifts without a name and crypto are anonymous, one supporter each.
 const given = new Map();
 const entries = [];
-for (const p of payments) {
-  const m = byRef.get(p.reference);
+for (const { m, amount, at } of gifts) {
   const name = m && !anonymous(m.username) ? m.username.trim().slice(0, 32) : null;
-  const brl = cents(p.amount) / 100;
+  const brl = cents(amount) / 100;
   if (name) given.set(name.toLowerCase(), (given.get(name.toLowerCase()) || 0) + brl);
-  entries.push({ name, msg: m && !m.flagged ? (m.message || '').trim().slice(0, 60) : '', at: p.createdAt, brl, via: 'pix' });
+  entries.push({ name, msg: m && !m.flagged ? (m.message || '').trim().slice(0, 60) : '', at, brl, via: 'pix' });
 }
 for (const c of crypto) entries.push({ name: null, msg: '', at: c.at, brl: c.brl, via: 'crypto' });
 entries.sort((a, b) => (a.at < b.at ? 1 : -1));
