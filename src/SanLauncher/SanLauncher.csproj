@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -9,7 +9,7 @@
     <UseWindowsForms>false</UseWindowsForms>
     <AssemblyName>SanLauncher</AssemblyName>
     <RootNamespace>SanLauncher</RootNamespace>
-    <Version>0.3.0</Version>
+    <Version>0.3.1</Version>
     <Product>SanLauncher</Product>
     <Description>Unofficial launcher for running your own Xbox Series dump on VIctory.</Description>
     <ApplicationIcon>Assets\sanlauncher.ico</ApplicationIcon>
