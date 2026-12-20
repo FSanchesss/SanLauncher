@@ -677,7 +677,7 @@ const LARP_PT = {
   aim_vignette: 'Vinheta ao mirar e correr', dark_edges: 'Bordas escuras da tela', heat_haze: 'Distorção do calor', draw_scale: 'Distância de desenho',
   crowd_density: 'Densidade de pedestres', traffic_density: 'Densidade do trânsito', panel_scale: 'Tamanho do painel de FPS (F9)',
 };
-const larpValue = (v) => ({ off: t('Off'), on: t('On') }[v] || v);
+const larpValue = (v) => ({ off: t('Off'), on: t('On'), dlss: 'DLSS', fsr: 'FSR', xess: 'XeSS' }[v] || v);
 function renderLarp(values) {
   const host = $('#larpSections');
   const pt = document.documentElement.lang === 'pt-BR';
@@ -957,6 +957,10 @@ function runtimeHint() {
   $$('#page-settings .larp-only').forEach((b) => { b.hidden = !larpSel; });
   $$('#page-settings .vic-only').forEach((b) => { b.hidden = larpSel; });
   $$('#page-settings [data-rt]').forEach((b) => { b.hidden = b.dataset.rt !== sel; });
+  // Intel XeSS (upscaling and frame generation) is VODKA's; once fetched the button just says so.
+  const vodkaSel = ['vodka', 'sanvr'].includes(sel) || kindOf(sel)?.opts === 'vodka';
+  $('#xessBtn').hidden = !vodkaSel || !!rt.xess;
+  $('#xessOk').hidden = !vodkaSel || !rt.xess;
   // Each runtime keeps its own executable and data folder.
   const s = app.settings || {};
   if (sel && sel !== runtimeHint.last) {
@@ -1011,7 +1015,16 @@ $('#buildBtn').addEventListener('click', (e) => run(e.currentTarget, async () =>
 }));
 $('#dlssBtn').addEventListener('click', () => call('victory.tool', { name: 'get-dlss' }).catch((e) => toast(e.message, true)));
 $('#d3dBtn').addEventListener('click', () => call('victory.tool', { name: 'get-d3d12' }).catch((e) => toast(e.message, true)));
-$('#preloadBtn').addEventListener('click', () => call('victory.tool', { name: 'preload' }).catch((e) => toast(e.message, true)));
+$('#xessBtn').addEventListener('click', async () => {
+  const b = $('#xessBtn');
+  b.disabled = true;
+  try {
+    if (await call('xess.install')) { if (app.runtime) app.runtime.xess = true; toast(t('XessDone')); }
+  } catch (e) { toast(e.message, true); }
+  b.disabled = false;
+  runtimeHint();
+});
+$('#preloadBtn').addEventListener('click',() => call('victory.tool', { name: 'preload' }).catch((e) => toast(e.message, true)));
 $('#logsBtn').addEventListener('click', () => call('open', { target: 'logs' }));
 
 // ---------------- updates of the build in use: checked at start and every 30 minutes ----------------

@@ -782,3 +782,8 @@ html.glass .drawer { background: rgba(5, 7, 9, .4); }
 .gm-empty { display: flex; align-items: center; gap: 10px; margin: 6px 0; padding: 14px; border-radius: 12px; background: rgba(255,255,255,.035); color: #9aa7ab; font-size: 13px; }
 .gm-empty i { width: 20px; height: 20px; flex: none; color: #ff6f91; }
 @media (max-width: 1180px) { .gm { grid-template-columns: 1fr; } .gm-wall { max-height: 320px; } }
+
+/* Intel XeSS fetched: a quiet note in place of its button */
+.xess-ok { display: inline-flex; align-items: center; gap: 7px; padding: 0 6px; font-size: 13px; color: #9fe3b0; }
+.xess-ok[hidden] { display: none; }
+.xess-ok i { width: 16px; height: 16px; }

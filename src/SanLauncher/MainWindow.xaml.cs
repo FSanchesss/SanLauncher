@@ -596,6 +596,9 @@ public partial class MainWindow : Window
                 GameRunner.RunTool(_s, name);
                 return null;
             }
+            case "xess.install":
+                await Xess.InstallAsync((text) => Dispatcher.Invoke(() => Push("upd.progress", new { text })), _life.Token);
+                return Xess.Ready;
             case "copy":
                 Clipboard.SetText((string?)a["text"] ?? "");
                 return true;
@@ -1058,6 +1061,7 @@ public partial class MainWindow : Window
             gpus,
             vendor,
             vram = Runtime.VramMb(),
+            xess = Xess.Ready,
         };
     }
 

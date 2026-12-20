@@ -64,6 +64,8 @@ public static class GameRunner
         // frame generation download puts it (amd-fidelityfx) or its SDK fetcher (amd-sdk).
         var fsr = FindFile(new[] { Path.Combine(exeDir, "fsr"), Path.Combine(Paths.VictoryHome, "amd-fidelityfx"), Path.Combine(Paths.VictoryHome, "amd-sdk") }, "amd_fidelityfx_loader_dx12.dll");
         if (fsr != null) env["LARP_FSR_PATH"] = fsr;
+        // Intel XeSS (upscaling and frame generation), when the launcher fetched it (Xess).
+        if (Xess.Ready) env["LARP_XESS_PATH"] = Xess.Dir;
         var f1 = p.F1 ?? new();
         f1.TryGetValue("VICTORY_CONTROLS", out var controls);
         var keys = controls == "keyboard" || (string.IsNullOrEmpty(controls) && f1.GetValueOrDefault("VICTORY_MNK") == "1");
@@ -122,11 +124,13 @@ public static class GameRunner
     /// Before a larp/VODKA start: the Agility SDK 1.620 runtime it loads from D3D12\ beside its
     /// executable (a source build or release zip has none), copied or downloaded by <see cref="Agility"/>.
     /// </summary>
-    public static Task PrepareAsync(Settings s, Action<string> progress, CancellationToken ct)
+    public static async Task PrepareAsync(Settings s, Action<string> progress, CancellationToken ct)
     {
-        if (!KindOf(s).IsLarp || string.IsNullOrWhiteSpace(s.VictoryExe) || !File.Exists(s.VictoryExe)) return Task.CompletedTask;
+        if (!KindOf(s).IsLarp || string.IsNullOrWhiteSpace(s.VictoryExe) || !File.Exists(s.VictoryExe)) return;
         var others = s.RuntimeExes.Values.Concat(Runtime.Kinds.Select(k => k.BuiltExe));
-        return Agility.EnsureAsync(s.VictoryExe, others, progress, ct);
+        await Agility.EnsureAsync(s.VictoryExe, others, progress, ct);
+        // XeSS picked as the upscaler or the frame generator: Intel's files, fetched once.
+        if (KindOf(s).IsVodka && !Xess.Ready && Xess.Wanted(s, s.Current)) await Xess.InstallAsync(progress, ct);
     }
 
     static void EnsureAgility(Settings s)
