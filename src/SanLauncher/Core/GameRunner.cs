@@ -129,8 +129,13 @@ public static class GameRunner
         if (!KindOf(s).IsLarp || string.IsNullOrWhiteSpace(s.VictoryExe) || !File.Exists(s.VictoryExe)) return;
         var others = s.RuntimeExes.Values.Concat(Runtime.Kinds.Select(k => k.BuiltExe));
         await Agility.EnsureAsync(s.VictoryExe, others, progress, ct);
-        // XeSS picked as the upscaler or the frame generator: Intel's files, fetched once.
-        if (KindOf(s).IsVodka && !Xess.Ready && Xess.Wanted(s, s.Current)) await Xess.InstallAsync(progress, ct);
+        // Intel's XeSS files, fetched once for VODKA, so XeSS also works when it is picked in F10. When the
+        // installation picks XeSS, the start waits for them; otherwise a failed download only waits for the next start.
+        if (KindOf(s).IsVodka && !Xess.Ready)
+        {
+            try { await Xess.InstallAsync(progress, ct); }
+            catch (InvalidOperationException ex) when (!Xess.Wanted(s, s.Current)) { Log.Write("xess: " + ex.Message); }
+        }
     }
 
     static void EnsureAgility(Settings s)

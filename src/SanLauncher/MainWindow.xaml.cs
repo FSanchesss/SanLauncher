@@ -807,11 +807,9 @@ public partial class MainWindow : Window
         try { code = game.ExitCode; } catch { }
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
-        // What was changed in F1 during the game becomes the installation's.
-        var kind = Runtime.ForExe(_s.VictoryExe, _s.Runtime);
-        var changed = kind.IsLarp ? LarpSync.ReadBack(_s, p) : kind.PlayCommand && F1Sync.ReadBack(p);
-        if (changed) _s.Save();
-        Push("game.exit", new { code, state = State(), f1Changed = changed, profiles = _s.Shown, selected = _s.Current.Id });
+        // The installation wins: what was changed in the game's own menu (F1 / F10) lasts for that session
+        // only, and the next start writes the installation's options again (GameRunner.Start).
+        Push("game.exit", new { code, state = State(), f1Changed = false, profiles = _s.Shown, selected = _s.Current.Id });
     }
 
     Process? _game;
