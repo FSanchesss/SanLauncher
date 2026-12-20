@@ -41,16 +41,30 @@ async function livepix() {
     body: new URLSearchParams({ grant_type: 'client_credentials', client_id: id, client_secret: secret, scope: 'messages:read payments:read' }),
   });
   const auth = { headers: { authorization: `Bearer ${tok.access_token}` } };
+  // No currency filter in the request (with ?currency=BRL the API answered with nothing); keep BRL here instead.
   const all = async (path) => {
     const out = [];
     for (let page = 1; page <= 200; page++) {
-      const { data = [] } = await json(`https://api.livepix.gg/v2/${path}?currency=BRL&limit=100&page=${page}`, auth);
+      const { data = [] } = await json(`https://api.livepix.gg/v2/${path}?limit=100&page=${page}`, auth);
       out.push(...data);
       if (data.length < 100) break;
     }
-    return out;
+    const brl = out.filter((x) => !x.currency || String(x.currency).toUpperCase() === 'BRL');
+    console.log(`livepix ${path}: ${out.length} found, ${brl.length} in BRL`);
+    return brl;
   };
   const [payments, messages] = [await all('payments'), await all('messages')];
+  if (!payments.length) {
+    // Nothing at all: say which account the keys belong to (yes/no only) and whether the wallet saw money.
+    try {
+      const a = await json('https://api.livepix.gg/v2/account', auth);
+      console.log(`livepix account is the launcher's (sanchesss): ${String(a.data?.username).toLowerCase() === 'sanchesss' ? 'yes' : 'no'}`);
+    } catch (e) { console.log('livepix account: ' + e.message.split(':').pop().trim().slice(0, 80)); }
+    try {
+      const w = await json('https://api.livepix.gg/v2/wallet/BRL/transactions?limit=100', auth);
+      console.log(`livepix wallet: ${(w.data || []).filter((t) => t.amount > 0).length} incoming`);
+    } catch (e) { console.log('livepix wallet: ' + e.message.split(':').pop().trim().slice(0, 80)); }
+  }
   return { payments, messages };
 }
 
