@@ -241,6 +241,7 @@ public partial class MainWindow : Window
             case "init": return Init();
             case "art.fetch": _ = FetchArtAsync(); return null;
             case "shots": return await ShotService.ListAsync(_life.Token);
+            case "donations": return await Donations.GetAsync(_life.Token);
             case "log": Log.Write("ui: " + (string?)a["text"]); return null;
             case "state": return State();
             case "win": Window((string?)a["action"] ?? ""); return null;

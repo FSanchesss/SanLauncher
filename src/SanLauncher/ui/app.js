@@ -226,6 +226,7 @@ function go(p) {
   if (p === 'mods') { loadMods(); loadModState(); }
   if (p === 'settings') loadPre();
   if (p === 'news') loadNews();
+  if (p === 'support') loadGoal();
   if (p === 'settings') fillSettings();
 }
 const stepPage = (by) => go(ORDER[(ORDER.indexOf(page) + by + ORDER.length) % ORDER.length]);
@@ -2153,4 +2154,70 @@ $('#cryptoCopy').addEventListener('click', async () => {
   toast(t('SupportCopied'));
 });
 $('#supportKofi').addEventListener('click', () => call('open', { target: 'support:kofi' }));
+
+// ---------------- support goal: a bar with a flame at its tip, and the supporters wall ----------------
+// donations.json is rebuilt every 15 min on GitHub from LivePix + the USDT address (tools/donations); the host fetches it.
+const goal = { data: null, shown: 0, embers: false, flame: null };
+const brl = (v) => new Intl.NumberFormat(document.documentElement.lang === 'en' ? 'en-US' : 'pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(v);
+function ago(iso) {
+  const m = Math.max(0, (Date.now() - new Date(iso)) / 60000);
+  if (m < 2) return t('AgoNow');
+  if (m < 60) return tf('AgoMin', Math.round(m));
+  if (m < 24 * 60) return tf('AgoHour', Math.round(m / 60));
+  const d = Math.floor(m / (24 * 60));
+  return d === 1 ? t('AgoYesterday') : tf('AgoDays', d);
+}
+const AV = ['#ffd36b', '#ff9f8a', '#8AF1FD', '#c7b8ff', '#a8f0b0', '#ffb36b'];
+async function loadGoal() {
+  let d;
+  try { d = await call('donations'); } catch { d = null; }
+  const box = $('#goal');
+  if (!d || !(d.goal > 0)) { box.hidden = true; $('.donate-head').hidden = false; return; }
+  goal.data = d;
+  box.hidden = false;
+  $('.donate-head').hidden = true;
+  const total = Math.max(0, d.total || 0), p = Math.min(1, total / d.goal), n = d.supporters || 0;
+  $('#goalTitle').textContent = tf('GoalTitle', brl(d.goal));
+  $('#goalOf').textContent = tf('GoalOf', brl(d.goal));
+  $('#goalCount').innerHTML = n === 1 ? esc(t('GoalCountOne')) : esc(tf('GoalCount', '\u0001')).replace('\u0001', `<b>${n}</b>`);
+  $('#goalLeft').innerHTML = p >= 1 ? esc(t('GoalDone')) : esc(tf('GoalLeft', '\u0001')).replace('\u0001', `<b>${esc(brl(d.goal - total))}</b>`);
+  $('#wallCount').textContent = n;
+  const rows = (d.recent || []).map((r, i) => {
+    const name = r.name || (r.via === 'crypto' ? t('AnonCrypto') : t('Anon'));
+    return `<div class="gm-row"><span class="gm-av" style="background:${r.name ? AV[(name.charCodeAt(0) + name.length) % AV.length] : '#3a4247'}">${esc(r.name ? name[0].toUpperCase() : '?')}</span>
+      <span class="gn"><b>${esc(name)} <i class="t-${r.tier || 'bronze'}"></i></b>${r.msg ? `<small>“${esc(r.msg)}”</small>` : ''}</span><span class="gw">${esc(ago(r.at))}</span></div>`;
+  });
+  $('#wallList').innerHTML = rows.join('') || `<p class="gm-empty"><i data-icon="s-heart"></i>${esc(t('WallEmpty'))}</p>`;
+  paintIcons($('#wallList'));
+  // The bar fills from where it was to the new total; the flame rides its tip and grows with it.
+  const o = { p: goal.shown };
+  gsap.to(o, { p, duration: goal.shown ? .8 : 1.6, ease: 'power3.out', onUpdate: () => {
+    goal.shown = o.p;
+    $('#goalFill').style.width = (o.p * 100) + '%';
+    $('.gm-fire').style.left = (o.p * 100) + '%';
+    $('#goalNow').textContent = brl(Math.round(o.p * d.goal));
+    $('#goalPct').textContent = Math.floor(o.p * 100) + '%';
+  } });
+  gsap.set('.gm-fire', { scale: .75 + .45 * p, transformOrigin: '50% 90%' });
+  if (!goal.flame) {
+    goal.flame = [
+      gsap.to('.gm-fire .f-out', { scaleY: 1.12, scaleX: .94, transformOrigin: '50% 90%', duration: .35, yoyo: true, repeat: -1, ease: 'sine.inOut' }),
+      gsap.to('.gm-fire .f-in', { scaleY: 1.2, transformOrigin: '50% 90%', duration: .25, yoyo: true, repeat: -1, ease: 'sine.inOut' }),
+    ];
+  }
+  if (!goal.embers && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    goal.embers = true;
+    const track = $('#goalTrack');
+    for (let i = 0; i < 12; i++) {
+      const e = document.createElement('span');
+      e.className = 'gm-ember';
+      track.appendChild(e);
+      const fly = () => gsap.fromTo(e, { left: (goal.shown * 100) + '%', top: 0, x: gsap.utils.random(-10, 10), y: 0, opacity: page === 'support' ? 1 : 0, scale: gsap.utils.random(.6, 1.3) },
+        { y: gsap.utils.random(-60, -110), x: '+=' + gsap.utils.random(-25, 25), opacity: 0, duration: gsap.utils.random(1, 1.9), ease: 'power1.out', delay: gsap.utils.random(0, 1.5), onComplete: fly });
+      fly();
+    }
+  }
+}
+$('#goalPix').addEventListener('click', () => call('open', { target: 'support:pix' }));
+$('#goalCrypto').addEventListener('click', () => $('#supportCrypto').scrollIntoView({ behavior: 'smooth', block: 'center' }));
 

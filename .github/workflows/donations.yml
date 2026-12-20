@@ -1,0 +1,53 @@
+# Adds up the donations (LivePix + USDT on Solana) every 15 minutes into donations.json on the "donations" branch,
+# which the launcher's Support page reads. Needs the repo secrets LIVEPIX_CLIENT_ID and LIVEPIX_CLIENT_SECRET.
+name: Donations
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: donations
+  cancel-in-progress: false
+
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/donations
+          path: main
+      - name: Check out the data branch
+        run: |
+          if git ls-remote --exit-code --heads "https://github.com/${GITHUB_REPOSITORY}.git" donations >/dev/null; then
+            git clone --depth 1 --branch donations "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" data
+          else
+            mkdir data && cd data && git init -q -b donations && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git"
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Count
+        env:
+          LIVEPIX_CLIENT_ID: ${{ secrets.LIVEPIX_CLIENT_ID }}
+          LIVEPIX_CLIENT_SECRET: ${{ secrets.LIVEPIX_CLIENT_SECRET }}
+          DONATION_GOAL: '5000'
+          SOLANA_ADDRESS: BxPXtTgR6YKzZwkeTBMNR5Tukppejm2d6S2QRKxPeyvD
+        run: |
+          prev=data/donations.json; [ -f "$prev" ] || prev=-
+          node main/tools/donations/donations.mjs "$prev" data/donations.new.json
+          mv data/donations.new.json data/donations.json
+      - name: Publish
+        working-directory: data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add donations.json
+          git diff --cached --quiet && { echo "No change"; exit 0; }
+          git commit -q -m "Donations $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q origin HEAD:donations

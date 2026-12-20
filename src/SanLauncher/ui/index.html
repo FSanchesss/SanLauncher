@@ -375,6 +375,31 @@
             <h2 data-t="SupportTitle"></h2>
             <p data-t="SupportText"></p>
           </div>
+          <!-- The goal and the supporters, from donations.json (Core/Donations.cs); hidden until it loads -->
+          <div class="gm" id="goal" hidden>
+            <div class="gm-goal">
+              <span class="gm-kick"><i></i><span data-t="GoalKick"></span></span>
+              <h3 id="goalTitle"></h3>
+              <p data-t="GoalText"></p>
+              <div class="gm-nums"><b id="goalNow"></b><span id="goalOf"></span><em id="goalPct"></em></div>
+              <div class="gm-track" id="goalTrack"><div class="gm-fill" id="goalFill"></div>
+                <svg class="gm-fire" viewBox="0 0 46 58" aria-hidden="true"><defs><radialGradient id="gmFireG" cx="50%" cy="78%" r="70%"><stop offset="0" stop-color="#fff4c2"/><stop offset=".35" stop-color="#ffd36b"/><stop offset=".7" stop-color="#ff7a45"/><stop offset="1" stop-color="#ff3d6e"/></radialGradient></defs>
+                  <path class="f-out" fill="url(#gmFireG)" d="M23 2c4 9 15 15 15 30a15 15 0 0 1-30 0c0-7 3-11 6-15 1 5 3 7 5 8-1-9 1-16 4-23z"/>
+                  <path class="f-in" fill="#fff6d6" opacity=".9" d="M23 26c2 4 7 7 7 13a7 7 0 0 1-14 0c0-3 1-5 3-7 0 2 1 3 2 4 0-4 1-7 2-10z"/></svg>
+              </div>
+              <div class="gm-foot"><span id="goalCount"></span><span id="goalLeft"></span></div>
+              <div class="gm-acts">
+                <button class="pill pill-white" id="goalPix"><i class="site" data-icon="s-pix"></i><span data-t="SupportPix"></span></button>
+                <button class="pill gm-ghost" id="goalCrypto"><i data-icon="s-tether" class="usdt"></i><span data-t="GoalCrypto"></span></button>
+              </div>
+            </div>
+            <div class="gm-wall">
+              <h4><span data-t="WallTitle"></span> <span class="gm-count" id="wallCount"></span></h4>
+              <small data-t="WallText"></small>
+              <div class="gm-tiers"><span><i class="t-gold"></i><span data-t="TierGold"></span></span><span><i class="t-silver"></i><span data-t="TierSilver"></span></span><span><i class="t-bronze"></i><span data-t="TierBronze"></span></span></div>
+              <div class="gm-list" id="wallList"></div>
+            </div>
+          </div>
           <div class="donate-grid">
             <button class="donate" id="supportPix">
               <span class="donate-logo"><img src="img/livepix.svg" alt="LivePix"></span>
