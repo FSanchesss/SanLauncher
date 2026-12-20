@@ -2158,7 +2158,9 @@ $('#supportKofi').addEventListener('click', () => call('open', { target: 'suppor
 // ---------------- support goal: a bar with a flame at its tip, and the supporters wall ----------------
 // donations.json is rebuilt every 15 min on GitHub from LivePix + the USDT address (tools/donations); the host fetches it.
 const goal = { data: null, shown: 0, embers: false, flame: null };
-const brl = (v) => new Intl.NumberFormat(document.documentElement.lang === 'en' ? 'en-US' : 'pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(v);
+// Whole amounts without decimals (R$ 5.000); anything with cents shows them (R$ 1,05). cents forces one way.
+const hasCents = (v) => Math.round(v * 100) % 100 !== 0;
+const brl = (v, cents = hasCents(v)) => new Intl.NumberFormat(document.documentElement.lang === 'en' ? 'en-US' : 'pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 }).format(v);
 function ago(iso) {
   const m = Math.max(0, (Date.now() - new Date(iso)) / 60000);
   if (m < 2) return t('AgoNow');
@@ -2190,12 +2192,12 @@ async function loadGoal() {
   $('#wallList').innerHTML = rows.join('') || `<p class="gm-empty"><i data-icon="s-heart"></i>${esc(t('WallEmpty'))}</p>`;
   paintIcons($('#wallList'));
   // The bar fills from where it was to the new total; the flame rides its tip and grows with it.
-  const o = { p: goal.shown };
-  gsap.to(o, { p, duration: goal.shown ? .8 : 1.6, ease: 'power3.out', onUpdate: () => {
+  const o = { p: goal.shown }, cents = hasCents(total);
+  gsap.to(o, { p, duration: goal.shown ? .8 : 1.6, ease: 'power3.out', onComplete: () => { $('#goalNow').textContent = brl(total, cents); }, onUpdate: () => {
     goal.shown = o.p;
     $('#goalFill').style.width = (o.p * 100) + '%';
     $('.gm-fire').style.left = (o.p * 100) + '%';
-    $('#goalNow').textContent = brl(Math.round(o.p * d.goal));
+    $('#goalNow').textContent = brl(Math.round(o.p * d.goal * 100) / 100, cents);
     $('#goalPct').textContent = Math.floor(o.p * 100) + '%';
   } });
   gsap.set('.gm-fire', { scale: .75 + .45 * p, transformOrigin: '50% 90%' });
