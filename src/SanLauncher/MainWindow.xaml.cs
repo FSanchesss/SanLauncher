@@ -364,7 +364,12 @@ public partial class MainWindow : Window
                 _s.Save();
                 ModStore.Sync(_s);
                 return ModStore.State(_s);
-            case "mp.servers": return await Runtime.ServersAsync(_life.Token);
+            case "mp.servers":
+                return (string?)a["source"] == "americasm" ? await AmericasM.ServersAsync(_life.Token) : await Runtime.ServersAsync(_life.Token);
+            case "mp.join":
+                if (GameRunner.IsRunning()) throw new InvalidOperationException(L.T("ModGameOpen"));
+                AmericasM.Join((string?)a["id"] ?? "");
+                return null;
             case "coop.state": return Coop.State(_s);
             case "coop.install":
             {
@@ -613,6 +618,7 @@ public partial class MainWindow : Window
                     case "repo": OpenUrl(Runtime.ForExe(_s.VictoryExe, _s.Runtime).Url); break;
                     case "portwatch": OpenUrl("https://portwatch-vi.xyz/"); break;
                     case "art": OpenUrl(ArtService.Page); break;
+                    case "americasm": OpenUrl(AmericasM.DownloadPage); break;
                     case "url": OpenUrl((string?)a["url"] ?? ""); break;
                     case "runtime":
                     {

@@ -1750,18 +1750,41 @@ function closeEditor() {
 $('#editorClose').addEventListener('click', closeEditor);
 $('#editor').addEventListener('mousedown', (e) => { if (e.target.id === 'editor') closeEditor(); });
 
-// ---------------- multiplayer: VI:MP's server list ----------------
-const mp = { list: null, filter: 'all', q: '' };
+// ---------------- multiplayer: the server lists of VI:MP and AmericasM ----------------
+const mp = { list: null, filter: 'all', q: '', source: 'vimp', installed: false };
+const isAm = () => mp.source === 'americasm';
 async function loadServers(force) {
   $('#mpArt').style.cssText = bg(5);
   loadCoop();
   if (mp.list && !force) { renderServers(); return; }
   $('#mpList').innerHTML = `<div class="empty">${esc(t('Loading'))}</div>`;
-  try { mp.list = (await call('mp.servers')).servers; }
-  catch { $('#mpList').innerHTML = `<div class="empty">${esc(t('MFail'))}</div>`; return; }
+  const source = mp.source;
+  try {
+    const r = await call('mp.servers', { source });
+    if (source !== mp.source) return;   // the other list was picked meanwhile
+    mp.list = r.servers;
+    mp.installed = !!r.installed;
+  } catch {
+    if (source === mp.source) $('#mpList').innerHTML = `<div class="empty">${esc(t('MFail'))}</div>`;
+    return;
+  }
+  renderMpState();
   renderServers();
 }
-const isRp = (s) => /\brp\b|roleplay|role-play/i.test(s.name);
+function renderMpState() {
+  const ok = isAm() && mp.installed;
+  const [title, text] = !isAm() ? ['MReady', 'MClientText'] : ok ? ['AmReady', 'AmReadyText'] : ['AmMissing', 'AmMissingText'];
+  // data-t too, so that a change of language keeps the right text.
+  [['b', title], ['small', text]].forEach(([el, k]) => { const x = $(`#mpState ${el}`); x.dataset.t = k; x.textContent = t(k); });
+  $('#mpState').classList.toggle('ok', ok);
+  const icon = document.createElement('i');
+  icon.dataset.icon = ok ? 's-check-circle' : 's-danger-triangle';
+  $('#mpState > i').replaceWith(icon);
+  paintIcons($('#mpState'));
+  $('#mpGet').hidden = !isAm() || ok;
+  $('#mpFilter [data-v="official"]').hidden = isAm();
+}
+const isRp = (s) => /\brp\b|roleplay|role-play/i.test([s.name, ...(s.tags || [])].join(' '));
 function renderServers() {
   const all = mp.list || [];
   $('#mpCount').textContent = tf('MCount', all.length, all.reduce((a, s) => a + s.players, 0));
@@ -1769,20 +1792,39 @@ function renderServers() {
   if (mp.filter === 'rp') list = list.filter(isRp);
   if (mp.filter === 'free') list = list.filter((s) => !isRp(s));
   if (mp.filter === 'official') list = list.filter((s) => s.official);
-  if (mp.filter === 'open') list = list.filter((s) => s.players < s.max && !s.locked);
+  if (mp.filter === 'open') list = list.filter((s) => s.players < s.max && !s.locked && !s.whitelist);
   if (mp.q) list = list.filter((s) => s.name.toLowerCase().includes(mp.q));
   $('#mpList').innerHTML = list.length ? list.map((s) => `
     <div class="lrow">
       <span class="sq txt"><i data-icon="s-server-square"></i></span>
-      <span class="grow"><span class="lt"><span>${esc(s.name)}</span>${s.official ? `<span class="tag teal">${esc(t('MOfficialTag'))}</span>` : ''}${s.locked ? `<span class="tag"><i data-icon="s-lock-keyhole"></i>${esc(t('MLocked'))}</span>` : ''}</span>
-        <span class="ls">${esc(isRp(s) ? t('MRp') : t('MFree'))} · ${esc(tf('MVersion', s.version))}</span></span>
+      <span class="grow"><span class="lt"><span>${esc(s.name)}</span>${s.official ? `<span class="tag teal">${esc(t('MOfficialTag'))}</span>` : ''}${s.locked ? `<span class="tag"><i data-icon="s-lock-keyhole"></i>${esc(t('MLocked'))}</span>` : ''}${s.whitelist ? `<span class="tag"><i data-icon="s-lock-keyhole"></i>${esc(t('MWhitelist'))}</span>` : ''}</span>
+        <span class="ls">${esc(isRp(s) ? t('MRp') : t('MFree'))}${s.version ? ` · ${esc(tf('MVersion', s.version))}` : ''}</span></span>
       <span class="lnum"><b class="${s.players > 0 ? 'on' : ''}">${s.players}/${s.max}</b><small>${esc(t('MPlaying'))}</small></span>
-      <button class="pill pill-cyan" data-join>${esc(t('MJoin'))}</button>
+      <button class="pill pill-cyan" data-join="${esc(s.id || '')}">${esc(t('MJoin'))}</button>
     </div>`).join('') : `<div class="empty">${esc(t('MNone'))}</div>`;
   paintIcons($('#mpList'));
-  $$('[data-join]', $('#mpList')).forEach((b) => b.addEventListener('click', () => toast(t('MClientText'))));
+  $$('[data-join]', $('#mpList')).forEach((b) => b.addEventListener('click', () => joinServer(b)));
   gsap.fromTo($$('.lrow', $('#mpList')), { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: .35, stagger: .04, ease: 'power2.out' });
 }
+async function joinServer(btn) {
+  if (!isAm()) { toast(t('MClientText')); return; }
+  await run(btn, async () => {
+    try { await call('mp.join', { id: btn.dataset.join }); toast(t('AmOpening')); }
+    catch (e) { toast(e.message, true); }
+  });
+}
+$('#mpGet').addEventListener('click', () => call('open', { target: 'americasm' }));
+$('#mpSource').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b || b.dataset.v === mp.source) return;
+  mp.source = b.dataset.v;
+  mp.list = null;
+  mp.filter = 'all';
+  $$('#mpSource button').forEach((x) => x.classList.toggle('on', x === b));
+  $$('#mpFilter button').forEach((x) => x.classList.toggle('on', x.dataset.v === 'all'));
+  renderMpState();
+  loadServers();
+});
 $('#mpFilter').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;

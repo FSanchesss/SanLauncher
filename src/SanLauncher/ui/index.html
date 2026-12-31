@@ -281,7 +281,7 @@
               <b class="huge" data-t="MTitle"></b>
               <span data-t="MText"></span>
             </div>
-            <div class="bstate"><i data-icon="s-danger-triangle"></i><span><b data-t="MReady"></b><small data-t="MClientText"></small></span></div>
+            <div class="bstate" id="mpState"><i data-icon="s-danger-triangle"></i><span><b data-t="MReady"></b><small data-t="MClientText"></small></span><button class="pill pill-white" id="mpGet" hidden><i data-icon="s-download"></i><span data-t="AmGet"></span></button></div>
           </section>
           <div class="card coop" id="coopCard">
             <div class="coop-top">
@@ -300,6 +300,8 @@
             </ol>
           </div>
           <div class="toolbar">
+            <div class="chips" id="mpSource"><button data-v="vimp" class="on">VI:MP</button><button data-v="americasm">AmericasM</button></div>
+            <span class="vsep"></span>
             <div class="chips" id="mpFilter">
               <button data-v="all" class="on" data-t="MAll"></button><button data-v="rp" data-t="MRp"></button><button data-v="free" data-t="MFree"></button><button data-v="official" data-t="MOfficial"></button><button data-v="open" data-t="MOpen"></button>
             </div>

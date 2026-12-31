@@ -24,7 +24,7 @@
 - **Saves**: this PC's saves with the titles the game gave them, `.zip` backups and restores. Played through the launcher, each story save gets a small picture of the game window.
 - **Xbox saves**: downloads your Xbox cloud save to this PC, **read-only**, after a backup. Nothing changes on your console.
 - **Mods**: PortWatch's catalogue with each mod's picture. **Install** downloads the release the author published on GitHub into the mods folder of the build you use; each mod turns on, off or goes away in one click, and with "Play with mods" off the game starts clean.
-- **Multiplayer**: VI:MP's server list.
+- **Multiplayer**: the server lists of VI:MP and [AmericasM](https://americasm.tech). With AmericasM installed (a separate program, not included), **Join** opens it on that server.
 - **Controller**: everything works with an Xbox or PlayStation pad.
 - **Support**: an optional donation page (Pix and crypto).
 
@@ -54,7 +54,7 @@ To carry SanLauncher on a USB stick (portable mode), put an empty `sanlauncher.s
 - **Saves**: os saves deste PC com o nome que o jogo deu, backup e restauração em `.zip`. Quando você joga pelo launcher, cada save de história ganha uma foto pequena da janela do jogo.
 - **Saves do Xbox**: baixa, **só para leitura**, o save da nuvem do Xbox para este PC, com backup antes. Nada muda no console.
 - **Mods**: o catálogo do PortWatch com a imagem de cada mod. **Instalar** baixa a versão publicada pelo autor no GitHub e coloca na pasta de mods da versão que você usa; cada mod liga, desliga e sai com um clique, e "Jogar com mods" desligado abre o jogo limpo.
-- **Multiplayer**: a lista de servidores do VI:MP.
+- **Multiplayer**: as listas de servidores do VI:MP e do [AmericasM](https://americasm.tech). Com o AmericasM instalado (um programa separado, não incluído), **Entrar** abre ele naquele servidor.
 - **Controle**: navega tudo com controle de Xbox ou PlayStation.
 - **Apoiar**: página de doação (Pix e cripto), opcional.
 
